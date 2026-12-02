@@ -5,18 +5,16 @@
   var KEY = 'fd:v1', CAL_CACHE = 'fd:cal';
   var COLORS = ['#e0684b', '#3f8f6b', '#4a74c9', '#9b59b6', '#d4a017', '#e05d9a'];
   var NOTE_COLORS = ['#fff6d8', '#ffe1e1', '#dff3e4', '#dde9ff', '#efe3ff'];
+  // min / def: smallest and starting size, in grid cells [columns, rows]
   var WIDGETS = {
-    clock: { label: 'Clock', icon: '🕰️' },
-    calendar: { label: 'Calendar', icon: '📅' },
-    todo: { label: 'To-do list', icon: '✅' },
-    notes: { label: 'Notes', icon: '📝' },
-    photos: { label: 'Photos', icon: '🖼️' },
-    fact: { label: 'Fun fact', icon: '💡' },
-    countdown: { label: 'Countdown', icon: '⏳' }
+    calendar: { label: 'Calendar', icon: '📅', min: [2, 2], def: [2, 4] },
+    todo: { label: 'To-do list', icon: '✅', min: [2, 2], def: [2, 4] },
+    notes: { label: 'Notes', icon: '📝', min: [2, 2], def: [2, 3] },
+    photos: { label: 'Photos', icon: '🖼️', min: [1, 1], def: [2, 2] },
+    fact: { label: 'Fun fact', icon: '💡', min: [2, 1], def: [2, 1] },
+    countdown: { label: 'Countdown', icon: '⏳', min: [1, 1], def: [2, 1] }
   };
-  var SIZES = { small: [1, 1], wide: [2, 1], tall: [1, 2], big: [2, 2] };
-  var SIZE_LABELS = { small: 'Small', wide: 'Wide', tall: 'Tall', big: 'Big' };
-  var GRID_CELLS = 8; // 4 columns x 2 rows
+  var COLS = 6, ROWS = 4; // the home screen grid
   // Light and dark palettes per theme: [bg, card, ink, muted, line, accent]
   var THEMES = {
     cream: { name: 'Cream', light: ['#f6f1ea', '#fffdf9', '#2b2622', '#8a8079', '#e7ded3', '#e0684b'], dark: ['#1d1a17', '#2a2622', '#f3ece4', '#a59b92', '#3d3731', '#f08a6c'] },
@@ -42,10 +40,9 @@
     return {
       name: '',
       widgets: [
-        { id: 'clock', on: true, size: 'small' }, { id: 'calendar', on: true, size: 'tall' },
-        { id: 'todo', on: true, size: 'tall' }, { id: 'notes', on: true, size: 'tall' },
-        { id: 'fact', on: true, size: 'small' }, { id: 'photos', on: false, size: 'wide' },
-        { id: 'countdown', on: false, size: 'small' }
+        { id: 'calendar', on: true, x: 0, y: 0, w: 2, h: 4 }, { id: 'todo', on: true, x: 2, y: 0, w: 2, h: 4 },
+        { id: 'notes', on: true, x: 4, y: 0, w: 2, h: 3 }, { id: 'fact', on: true, x: 4, y: 3, w: 2, h: 1 },
+        { id: 'photos', on: false, x: 0, y: 0, w: 2, h: 2 }, { id: 'countdown', on: false, x: 0, y: 0, w: 2, h: 1 }
       ],
       calendars: [], todos: [], notes: [], idleMin: 3, slideSec: 20, guided: false,
       countdown: { label: 'Christmas', date: nextChristmas() },
@@ -67,11 +64,56 @@
     s.widgets.forEach(function (w) { if (w.id === 'note') w.id = 'notes'; });
     s.widgets = s.widgets.filter(function (w) { return WIDGETS[w.id]; });
     d.widgets.forEach(function (dw) {
-      var w = s.widgets.filter(function (x) { return x.id === dw.id; })[0];
-      if (!w) s.widgets.push({ id: dw.id, on: false, size: dw.size });
-      else if (!SIZES[w.size]) w.size = dw.size;
+      if (!s.widgets.some(function (x) { return x.id === dw.id; })) s.widgets.push({ id: dw.id, on: false });
     });
+    // Older versions stored a size name instead of a grid position: lay those out again.
+    if (s.widgets.some(function (w) { return typeof w.x !== 'number'; })) {
+      var placed = [];
+      s.widgets.forEach(function (w) {
+        var def = WIDGETS[w.id].def, min = WIDGETS[w.id].min;
+        w.w = def[0]; w.h = def[1];
+        var spot = w.on && (findSpot(def[0], def[1], placed) || findSpot(min[0], min[1], placed));
+        if (spot) { w.x = spot.x; w.y = spot.y; w.w = spot.w; w.h = spot.h; placed.push(spot); }
+        else { w.on = false; w.x = 0; w.y = 0; }
+      });
+    }
+    delete s.size;
     return s;
+  }
+
+  // ---------- grid layout ----------
+  function overlap(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+  function inside(r) { return r.x >= 0 && r.y >= 0 && r.x + r.w <= COLS && r.y + r.h <= ROWS; }
+  function findSpot(w, h, placed) {
+    for (var y = 0; y <= ROWS - h; y++) {
+      for (var x = 0; x <= COLS - w; x++) {
+        var r = { x: x, y: y, w: w, h: h };
+        if (!placed.some(function (p) { return overlap(p, r); })) return r;
+      }
+    }
+    return null;
+  }
+  function rectOf(w) { return { x: w.x, y: w.y, w: w.w, h: w.h }; }
+
+  // Puts `moving` at rect r. Boxes in the way move to where `moving` came from, or any free
+  // spot. Returns {id: rect} for every box on screen, or null when it can't all fit.
+  function arrange(moving, r, from) {
+    if (!inside(r)) return null;
+    var result = {}, fixed = [r], bumped = [];
+    result[moving.id] = r;
+    state.widgets.forEach(function (w) {
+      if (!w.on || w === moving) return;
+      if (overlap(w, r)) bumped.push(w);
+      else { fixed.push(rectOf(w)); result[w.id] = rectOf(w); }
+    });
+    for (var i = 0; i < bumped.length; i++) {
+      var b = bumped[i], cand = { x: from.x, y: from.y, w: b.w, h: b.h };
+      if (!inside(cand) || fixed.some(function (f) { return overlap(f, cand); })) cand = findSpot(b.w, b.h, fixed);
+      if (!cand) return null;
+      fixed.push(cand);
+      result[b.id] = cand;
+    }
+    return result;
   }
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -151,11 +193,6 @@
 
   // ---------- widgets ----------
   var builders = {
-    clock: function (box) {
-      box.appendChild(el('div', 'clock-time', ''));
-      box.appendChild(el('div', 'clock-date', ''));
-      tickClock();
-    },
     calendar: function (box) {
       box.appendChild(el('h2', null, 'Coming up'));
       box.appendChild(el('div', 'agenda', ''));
@@ -212,34 +249,164 @@
     }
   };
 
-  function cellsUsed() {
-    return state.widgets.reduce(function (n, w) { return w.on ? n + SIZES[w.size][0] * SIZES[w.size][1] : n; }, 0);
+  function sizeClass(w) {
+    var area = w.w * w.h;
+    return area <= 2 ? 'size-small' : area >= 8 ? 'size-big' : 'size-mid';
+  }
+  function place(box, r) {
+    box.style.gridColumn = (r.x + 1) + ' / span ' + r.w;
+    box.style.gridRow = (r.y + 1) + ' / span ' + r.h;
   }
 
   function renderWidgets() {
     var root = $('widgets');
     root.innerHTML = '';
+    if (editMode) {
+      for (var y = 0; y < ROWS; y++) {
+        for (var x = 0; x < COLS; x++) {
+          var c = el('div', 'cell');
+          c.setAttribute('data-x', x);
+          c.setAttribute('data-y', y);
+          place(c, { x: x, y: y, w: 1, h: 1 });
+          root.appendChild(c);
+        }
+      }
+    }
     var on = state.widgets.filter(function (w) { return w.on; });
     on.forEach(function (w) {
-      var box = el('section', 'widget w-' + w.id + ' size-' + w.size);
-      var sz = SIZES[w.size];
-      box.style.gridColumn = 'span ' + sz[0];
-      box.style.gridRow = 'span ' + sz[1];
+      var box = el('section', 'widget w-' + w.id + ' ' + sizeClass(w));
+      box.setAttribute('data-id', w.id);
+      place(box, w);
       root.appendChild(box);
       builders[w.id](box);
+      if (editMode) addEditChrome(box, w);
     });
-    if (!on.length) {
-      root.appendChild(el('section', 'widget empty', 'Everything is turned off. Tap ⚙️ to choose what to show.'));
+    if (!on.length && !editMode) {
+      var empty = el('section', 'widget empty', 'Nothing on the home screen. Tap ✏️ to add boxes.');
+      place(empty, { x: 0, y: 0, w: COLS, h: ROWS });
+      root.appendChild(empty);
     }
   }
 
-  function tickClock() {
-    var t = document.querySelector('.clock-time');
-    var now = new Date();
-    if (t) {
-      t.textContent = timeText(now).replace(/\s?[AP]M$/i, '');
-      document.querySelector('.clock-date').textContent = now.toLocaleDateString([], { weekday: 'long' });
+  // ---------- edit mode: move and resize boxes right on the home screen ----------
+  var editMode = false, drag = null, pressTimer = null;
+
+  function enterEdit() {
+    if (editMode) return;
+    editMode = true;
+    document.body.classList.add('editing');
+    hide($('settings'));
+    renderEditBar();
+    renderWidgets();
+  }
+  function exitEdit() {
+    editMode = false;
+    drag = null;
+    document.body.classList.remove('editing');
+    renderWidgets();
+  }
+  function renderEditBar() {
+    var tray = $('edit-tray');
+    tray.innerHTML = '';
+    state.widgets.forEach(function (w) {
+      if (w.on) return;
+      var b = el('button', 'chip', '+ ' + WIDGETS[w.id].icon + ' ' + WIDGETS[w.id].label);
+      b.addEventListener('click', function () { addWidget(w); });
+      tray.appendChild(b);
+    });
+    $('edit-msg').textContent = 'Drag a box to move it. Drag its ◢ corner to resize.';
+  }
+  function addWidget(w) {
+    var placed = state.widgets.filter(function (x) { return x.on; }).map(rectOf);
+    var def = WIDGETS[w.id].def, min = WIDGETS[w.id].min;
+    var spot = findSpot(def[0], def[1], placed) || findSpot(min[0], min[1], placed);
+    if (!spot) { $('edit-msg').textContent = 'No room for ' + WIDGETS[w.id].label + '. Make a box smaller or remove one (×) first.'; return; }
+    w.x = spot.x; w.y = spot.y; w.w = spot.w; w.h = spot.h; w.on = true;
+    save();
+    renderEditBar();
+    renderWidgets();
+  }
+  function addEditChrome(box, w) {
+    var del = el('button', 'edit-del', '×');
+    del.setAttribute('aria-label', 'Remove ' + WIDGETS[w.id].label);
+    del.addEventListener('click', function (e) {
+      e.stopPropagation();
+      w.on = false;
+      save();
+      renderEditBar();
+      renderWidgets();
+    });
+    box.appendChild(del);
+    box.appendChild(el('div', 'edit-label', WIDGETS[w.id].icon + ' ' + WIDGETS[w.id].label));
+    var grip = el('div', 'edit-resize', '◢');
+    box.appendChild(grip);
+    box.addEventListener('pointerdown', function (e) { startDrag(e, box, w, e.target === grip ? 'resize' : 'move'); });
+  }
+  function cellAt(cx, cy) {
+    var els = document.elementsFromPoint(cx, cy);
+    for (var i = 0; i < els.length; i++) {
+      if (els[i].classList.contains('cell')) return { x: +els[i].getAttribute('data-x'), y: +els[i].getAttribute('data-y') };
     }
+    return null;
+  }
+  function startDrag(e, box, w, mode) {
+    if (e.target.classList.contains('edit-del')) return;
+    var c = cellAt(e.clientX, e.clientY);
+    if (!c) return;
+    e.preventDefault();
+    box.setPointerCapture(e.pointerId);
+    drag = { box: box, w: w, mode: mode, from: rectOf(w), grab: { x: c.x - w.x, y: c.y - w.y }, result: null };
+    box.classList.add('dragging');
+  }
+  function moveDrag(e) {
+    if (!drag) return;
+    var c = cellAt(e.clientX, e.clientY);
+    if (!c) return;
+    var w = drag.w, min = WIDGETS[w.id].min, f = drag.from, r;
+    if (drag.mode === 'move') {
+      r = { x: Math.min(Math.max(0, c.x - drag.grab.x), COLS - f.w), y: Math.min(Math.max(0, c.y - drag.grab.y), ROWS - f.h), w: f.w, h: f.h };
+    } else {
+      r = { x: f.x, y: f.y, w: Math.max(min[0], c.x - f.x + 1), h: Math.max(min[1], c.y - f.y + 1) };
+      r.w = Math.min(r.w, COLS - f.x);
+      r.h = Math.min(r.h, ROWS - f.y);
+    }
+    var result = arrange(w, r, f);
+    drag.box.classList.toggle('invalid', !result);
+    if (!result) return;
+    drag.result = result;
+    // Preview: move every box to where it would land.
+    Array.prototype.forEach.call($('widgets').querySelectorAll('.widget[data-id]'), function (b) {
+      var nr = result[b.getAttribute('data-id')];
+      if (nr) place(b, nr);
+    });
+  }
+  function endDrag() {
+    if (!drag) return;
+    var result = drag.result;
+    drag = null;
+    if (result) {
+      state.widgets.forEach(function (w) {
+        var r = result[w.id];
+        if (r && w.on) { w.x = r.x; w.y = r.y; w.w = r.w; w.h = r.h; }
+      });
+      save();
+    }
+    renderWidgets();
+  }
+
+  // Hold a finger on any box for a moment to start arranging.
+  function startPress(e) {
+    if (editMode || !e.target.closest || !e.target.closest('.widget')) return;
+    cancelPress();
+    pressTimer = setTimeout(enterEdit, 800);
+    pressStart = { x: e.clientX, y: e.clientY };
+  }
+  var pressStart = null;
+  function cancelPress() { clearTimeout(pressTimer); pressTimer = null; }
+
+  function tickClock() {
+    var now = new Date();
+    $('top-time').textContent = timeText(now);
     $('slide-clock').textContent = timeText(now);
   }
 
@@ -521,48 +688,6 @@
   }
 
   // ---------- settings ----------
-  function renderWidgetSettings() {
-    var box = $('set-widgets');
-    box.innerHTML = '';
-    state.widgets.forEach(function (w, i) {
-      var row = el('div', 'set-row');
-      var toggle = el('button', 'toggle' + (w.on ? ' on' : ''), w.on ? 'On' : 'Off');
-      toggle.addEventListener('click', function () { w.on = !w.on; changedLayout(); });
-      row.appendChild(toggle);
-      row.appendChild(el('span', 'set-label', WIDGETS[w.id].icon + '  ' + WIDGETS[w.id].label));
-      var size = el('select', 'short');
-      Object.keys(SIZES).forEach(function (k) {
-        var o = el('option', null, SIZE_LABELS[k]);
-        o.value = k;
-        size.appendChild(o);
-      });
-      size.value = w.size;
-      size.addEventListener('change', function () { w.size = size.value; changedLayout(); });
-      row.appendChild(size);
-      var up = el('button', 'arrow', '▲');
-      up.setAttribute('aria-label', 'Move up');
-      up.disabled = i === 0;
-      up.addEventListener('click', function () { move(i, -1); });
-      var down = el('button', 'arrow', '▼');
-      down.setAttribute('aria-label', 'Move down');
-      down.disabled = i === state.widgets.length - 1;
-      down.addEventListener('click', function () { move(i, 1); });
-      row.appendChild(up);
-      row.appendChild(down);
-      box.appendChild(row);
-    });
-    var used = cellsUsed();
-    $('set-fit').textContent = used > GRID_CELLS
-      ? 'That’s more than fits on the screen (' + used + ' of ' + GRID_CELLS + ' spaces). Make some boxes smaller or turn one off.'
-      : 'Space used: ' + used + ' of ' + GRID_CELLS + '.';
-    $('set-fit').classList.toggle('warn', used > GRID_CELLS);
-  }
-  function changedLayout() { save(); renderWidgetSettings(); renderWidgets(); }
-  function move(i, dir) {
-    var w = state.widgets.splice(i, 1)[0];
-    state.widgets.splice(i + dir, 0, w);
-    changedLayout();
-  }
   function renderCalendarSettings() {
     var box = $('set-calendars');
     box.innerHTML = '';
@@ -616,7 +741,6 @@
     $('set-cd-date').value = state.countdown.date;
     resetArmed = false;
     $('reset').textContent = 'Reset the dashboard';
-    renderWidgetSettings();
     renderCalendarSettings();
     renderLookSettings();
     show($('settings'));
@@ -682,7 +806,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog');
+    var busy = editMode || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog');
     if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -693,7 +817,7 @@
     { emoji: '✅', title: 'Your to-do list', text: 'Tap “Add something…”. A typing box opens at the top of the screen, above the keyboard. Type, then tap Add. Tap an item to check it off. Tap × to remove it.' },
     { emoji: '📝', title: 'Your notes', text: 'Tap “+ New note” to write one. It opens at the top of the screen so the keyboard never hides your words. Tap a note to read or change it, pick a color, or delete it.' },
     { emoji: '🖼️', title: 'Your photos', text: 'When nobody touches the screen for a few minutes, your photos fill the screen. Tap anywhere to come back. To add photos, anyone on your Wi-Fi can scan a code with their phone camera.', extra: 'photos' },
-    { emoji: '⚙️', title: 'Make it yours', text: 'Tap ⚙️ at the top right to choose which boxes show and how big they are, add a photo box or a countdown, and pick colors, fonts, text size and night mode.' },
+    { emoji: '⚙️', title: 'Make it yours', text: 'Tap ✏️ (or hold a finger on any box) to rearrange the home screen: drag boxes to move them, drag the ◢ corner to resize, add a photo box or a countdown. Tap ⚙️ for colors, fonts, text size and night mode.' },
     { emoji: '✋', title: 'If you get stuck', text: 'Hold two fingers still on the screen for 2 seconds to open the frame menu (Wi-Fi, reload). Settings → Reset the dashboard erases everything and shows this tour again.' }
   ];
   var guideStep = 0;
@@ -755,6 +879,16 @@
     });
   })();
   on('btn-settings', openSettings);
+  on('btn-edit', enterEdit);
+  on('edit-done', exitEdit);
+  on('arrange-open', enterEdit);
+  document.addEventListener('pointermove', function (e) {
+    if (drag) { moveDrag(e); return; }
+    if (pressTimer && pressStart && Math.abs(e.clientX - pressStart.x) + Math.abs(e.clientY - pressStart.y) > 12) cancelPress();
+  });
+  document.addEventListener('pointerup', function () { cancelPress(); endDrag(); });
+  document.addEventListener('pointercancel', function () { cancelPress(); endDrag(); });
+  document.addEventListener('pointerdown', startPress);
   on('btn-photos', startSlideshow);
   on('settings-done', function () {
     state.name = $('set-name').value.trim();

@@ -8,14 +8,26 @@
 </head>
 <body>
   <header class="top">
-    <div>
+    <div class="top-left">
       <div id="greeting" class="greeting"></div>
       <div id="today" class="today"></div>
     </div>
+    <div id="top-time" class="top-time"></div>
     <div class="top-buttons">
+      <button class="icon-btn" id="btn-edit" aria-label="Arrange the home screen">&#9999;&#65039;</button>
       <button class="icon-btn" id="btn-photos" aria-label="Show photos">&#128444;&#65039;</button>
       <button class="icon-btn" id="btn-settings" aria-label="Settings">&#9881;&#65039;</button>
     </div>
+  </header>
+
+  <!-- Shown instead of the header while arranging the home screen -->
+  <header class="edit-bar">
+    <div class="edit-left">
+      <div class="edit-title">Arranging your home screen</div>
+      <div class="hint" id="edit-msg"></div>
+    </div>
+    <div class="edit-tray" id="edit-tray"></div>
+    <button class="btn" id="edit-done">Done</button>
   </header>
 
   <main id="widgets" class="widgets"></main>
@@ -42,9 +54,8 @@
         </section>
         <section>
           <h3>Home screen</h3>
-          <p class="hint">Turn boxes on or off, pick their size, and use the arrows to change the order.</p>
-          <div id="set-widgets"></div>
-          <p class="hint warn" id="set-fit"></p>
+          <p class="hint">Move, resize, add or remove boxes right on the home screen. You can also hold a finger on any box.</p>
+          <button class="btn" id="arrange-open">&#9999;&#65039; Arrange the home screen</button>
         </section>
         <section>
           <h3>Countdown</h3>

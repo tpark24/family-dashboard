@@ -37,9 +37,11 @@ On Windows, run the script from Git Bash or WSL.
 - **Photos:** Settings → **Add photos from a phone** shows a QR code. Anyone on the same Wi-Fi
   scans it with their camera, picks photos, and they're shrunk and saved to the frame
   (`/sdcard/Pictures/Dashboard`). Anything in `Pictures` or `DCIM` shows, so `adb push` works too.
-- **Customize:** the ⚙️ button turns boxes on/off, sets each one's size (small, wide, tall, big on a
-  4×2 grid), reorders them, and sets the color theme, accent, font, text size and night mode.
-  Boxes: clock, calendar, to-do, notes, photos, fun fact, countdown.
+- **Arrange:** tap ✏️ (or hold a finger on any box) to arrange the home screen: drag boxes to
+  move them (boxes in the way swap places), drag the ◢ corner to resize, × to remove, and the
+  chips at the top to add. Boxes snap to a 6×4 grid and can never go off screen. Boxes: calendar,
+  to-do, notes, photos, fun fact, countdown. The time sits centered at the top.
+- **Customize:** ⚙️ sets the color theme, accent, font, text size and night mode.
 - **Typing:** every text box opens in the top half of the screen so the keyboard never covers it.
 - **Stuck?** Hold two fingers still on the screen for 2 seconds for the frame menu (Wi-Fi, reload).
 

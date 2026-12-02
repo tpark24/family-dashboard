@@ -383,7 +383,6 @@
               hide($('wx-dialog'));
               renderWeather();
               refreshWeather();
-  refreshSports();
             });
             $('wx-results').appendChild(b);
           });
@@ -454,7 +453,7 @@
       renderSports();
       // Live games refresh every minute, otherwise every 15.
       spTimer = setTimeout(refreshSports, (live ? 1 : 15) * 60000);
-    });
+    }).catch(function () { renderSports(); spTimer = setTimeout(refreshSports, 15 * 60000); });
   }
   function gameTime(g) {
     var t = g.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -487,6 +486,26 @@
       text.appendChild(line);
       row.appendChild(text);
       body.appendChild(row);
+    });
+    setTimeout(pageSports, 0); // after the box is on screen and has a height
+  }
+  // Show only whole teams: when they don't all fit, take turns a page at a time.
+  var spPage = 0;
+  function pageSports() {
+    var body = document.querySelector('.sp-body');
+    if (!body) return;
+    var rows = [].slice.call(body.querySelectorAll('.sp-row')), pages = [[]], used = 0;
+    rows.forEach(function (r) { r.style.display = ''; });
+    rows.forEach(function (r) {
+      var h = r.offsetHeight, page = pages[pages.length - 1];
+      if (used + h > body.clientHeight && page.length) { page = []; pages.push(page); used = 0; }
+      page.push(r);
+      used += h;
+    });
+    var show = pages[spPage % pages.length];
+    rows.forEach(function (r) {
+      r.style.display = show.indexOf(r) >= 0 ? '' : 'none';
+      r.style.borderTopWidth = r === show[0] ? '0' : '';
     });
   }
   function openSports() {
@@ -553,8 +572,13 @@
   // A box can't be in the carousel and on the home screen at once: the boxes draw into the first
   // matching element on the page, so a second copy would stay blank.
   function onScreen(id) { return state.widgets.some(function (w) { return w.id === id && w.on; }); }
+  // A box only takes a turn if the carousel is at least as big as that box's smallest size.
+  function fitsCarousel(id) {
+    var c = state.widgets.filter(function (x) { return x.id === 'carousel'; })[0], min = WIDGETS[id].min;
+    return !!c && c.w >= min[0] && c.h >= min[1];
+  }
   function carouselItems() {
-    return state.carousel.filter(function (id) { return WIDGETS[id] && id !== 'carousel' && !onScreen(id); });
+    return state.carousel.filter(function (id) { return WIDGETS[id] && id !== 'carousel' && !onScreen(id) && fitsCarousel(id); });
   }
   function showCarouselItem(fade) {
     var slide = document.querySelector('.carousel-slide');
@@ -586,14 +610,14 @@
     list.innerHTML = '';
     Object.keys(WIDGETS).forEach(function (id) {
       if (id === 'carousel') return;
-      var taken = onScreen(id), on = state.carousel.indexOf(id) >= 0 && !taken;
+      var taken = onScreen(id), small = !fitsCarousel(id), on = state.carousel.indexOf(id) >= 0 && !taken && !small;
       var b = el('button', 'add-item' + (on ? ' picked' : ''));
-      b.disabled = taken;
+      b.disabled = taken || small;
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.appendChild(el('span', 'add-icon', WIDGETS[id].icon));
       var t = el('span', 'add-text');
       t.appendChild(el('strong', null, WIDGETS[id].label));
-      t.appendChild(el('span', 'muted', taken ? 'Already on the home screen' : WIDGETS[id].desc));
+      t.appendChild(el('span', 'muted', taken ? 'Already on the home screen' : small ? 'Needs a taller carousel' : WIDGETS[id].desc));
       b.appendChild(t);
       b.appendChild(el('span', 'add-check', on ? '✓' : ''));
       b.addEventListener('click', function () {
@@ -1627,6 +1651,8 @@
   setInterval(refreshCalendars, 15 * 60000);
   setInterval(refreshWeather, 30 * 60000);
   refreshWeather();
+  refreshSports();
+  setInterval(function () { spPage++; pageSports(); }, 8000);
   setInterval(checkPhoneCalendars, 5000);
   setInterval(tickCarousel, 1000);
   setInterval(nextWidgetPhoto, 30000);

@@ -961,6 +961,65 @@
       photosLoaded = Date.now();
     }).catch(function () { photos = []; });
   }
+  // ---------- photo manager ----------
+  var managed = [], managedShown = 0, deleting = null, deletingBtn = null;
+  function openPhotoManager() {
+    $('photo-grid').innerHTML = '';
+    $('photos-msg').textContent = 'Loading…';
+    $('photos-more').classList.add('hidden');
+    show($('photos-dialog'));
+    if (!IN_KIOSK) { $('photos-msg').textContent = 'Photos can only be managed on the frame.'; return; }
+    fetch('/__photos/').then(function (r) { return r.json(); }).then(function (list) {
+      managed = list.sort().reverse(); // phone uploads are named by time, so newest first
+      managedShown = 0;
+      showMorePhotos();
+    }).catch(function () { $('photos-msg').textContent = 'Couldn’t load the photos.'; });
+  }
+  // shortcut: 12 thumbnails per tap of "Show more" so the frame never decodes hundreds of full-size photos at once.
+  function showMorePhotos() {
+    var grid = $('photo-grid');
+    managed.slice(managedShown, managedShown + 12).forEach(function (p) {
+      var b = el('button');
+      b.setAttribute('aria-label', 'Delete this photo');
+      var img = el('img');
+      img.src = '/__photos' + p;
+      b.appendChild(img);
+      b.addEventListener('click', function () { askDeletePhoto(p, b); });
+      grid.appendChild(b);
+    });
+    managedShown = Math.min(managed.length, managedShown + 12);
+    updatePhotoMsg();
+  }
+  function updatePhotoMsg() {
+    $('photos-msg').textContent = managed.length ? 'Tap a photo to delete it. ' + managed.length + (managed.length === 1 ? ' photo' : ' photos') + ' on the frame.' : 'No photos on the frame yet.';
+    $('photos-more').classList.toggle('hidden', managedShown >= managed.length);
+  }
+  function askDeletePhoto(p, btn) {
+    deleting = p;
+    deletingBtn = btn;
+    $('photo-del-img').src = '/__photos' + p;
+    $('photo-del-msg').textContent = 'It will be removed from the frame for good.';
+    $('photo-del-ok').disabled = false;
+    show($('photo-del-dialog'));
+  }
+  function deletePhoto() {
+    var p = deleting;
+    $('photo-del-ok').disabled = true;
+    fetch('/__delete-photo?p=' + encodeURIComponent(decodeURIComponent(p)), { method: 'POST' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      hide($('photo-del-dialog'));
+      photos = photos.filter(function (x) { return x !== '/__photos' + p; });
+      photosLoaded = 0;
+      managed = managed.filter(function (x) { return x !== p; });
+      managedShown--;
+      deletingBtn.parentNode.removeChild(deletingBtn);
+      updatePhotoMsg();
+      nextWidgetPhoto();
+    }).catch(function () {
+      $('photo-del-msg').textContent = 'That photo couldn’t be deleted. Try again.';
+      $('photo-del-ok').disabled = false;
+    });
+  }
   function nextWidgetPhoto() {
     var img = document.querySelector('.photo-frame-img');
     if (!img) return;
@@ -1010,7 +1069,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('photo-del-dialog');
     if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -1126,6 +1185,11 @@
     closeTyper();
   });
   on('qr-open', openQr);
+  on('photos-manage', openPhotoManager);
+  on('photos-more', showMorePhotos);
+  on('photos-close', function () { hide($('photos-dialog')); });
+  on('photo-del-cancel', function () { hide($('photo-del-dialog')); });
+  on('photo-del-ok', deletePhoto);
   on('qr-close', function () { hide($('qr-dialog')); });
   on('note-delete', deleteNote);
   on('guide-again', openGuide);

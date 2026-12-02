@@ -212,7 +212,12 @@ public class MainActivity extends Activity {
     web.setWebViewClient(new WebViewClient() {
       @Override
       public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
-        return localAsset(req.getUrl());
+        Uri u = req.getUrl();
+        if (u != null && "POST".equals(req.getMethod()) && LOCAL_HOST.equals(u.getHost())
+            && u.getPort() == LOCAL_PORT && "/__delete-photo".equals(u.getPath())) {
+          return deletePhoto(u.getQueryParameter("p"));
+        }
+        return localAsset(u);
       }
 
       @Override
@@ -563,6 +568,27 @@ public class MainActivity extends Activity {
     } catch (IOException e) {
       return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, null);
     }
+  }
+
+  /** Deletes one photo the dashboard listed. Only files under PHOTO_DIRS, after resolving links and "..". */
+  private WebResourceResponse deletePhoto(String path) {
+    Map<String, String> headers = new HashMap<>();
+    headers.put("Cache-Control", "no-cache");
+    int code = 404;
+    try {
+      File f = path == null ? null : new File(path).getCanonicalFile();
+      boolean allowed = false;
+      if (f != null && isPhoto(f.getName())) {
+        for (String dir : PHOTO_DIRS) {
+          if (f.getPath().startsWith(new File(dir).getCanonicalPath() + "/")) allowed = true;
+        }
+      }
+      if (allowed && f.isFile()) code = f.delete() ? 200 : 500;
+    } catch (IOException e) {
+      Log.w(TAG, "delete failed", e);
+    }
+    return new WebResourceResponse("text/plain", "utf-8", code, code == 200 ? "OK" : code == 500 ? "Error" : "Not Found",
+        headers, new ByteArrayInputStream(new byte[0]));
   }
 
   private static void listPhotos(File dir, StringBuilder json, int depth) {

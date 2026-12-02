@@ -108,6 +108,7 @@
         <section>
           <h3>Photos</h3>
           <button class="btn" id="qr-open">📱 Add photos from a phone</button>
+          <button class="btn ghost" id="photos-manage">🗑️ See and delete photos</button>
           <label class="row">Start the slideshow after
             <select id="set-idle">
               <option value="1">1 minute</option>
@@ -133,7 +134,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 2</p>
+        <p class="hint build">Build 3</p>
       </div>
     </div>
   </div>
@@ -203,6 +204,30 @@
       <label>Date<input id="cd-date" type="date"></label>
       <div class="row">Also show it in the photo slideshow <button class="toggle" id="cd-slides">Off</button></div>
       <div class="row-right"><button class="btn" id="cd-done">Done</button></div>
+    </div>
+  </div>
+
+  <!-- Photo manager: tap a photo to delete it -->
+  <div id="photos-dialog" class="sheet hidden">
+    <div class="sheet-card small photos-card">
+      <h2>Your photos</h2>
+      <p class="hint" id="photos-msg"></p>
+      <div class="photo-grid" id="photo-grid"></div>
+      <div class="row-right">
+        <button class="btn ghost hidden" id="photos-more">Show more</button>
+        <button class="btn" id="photos-close">Done</button>
+      </div>
+    </div>
+  </div>
+  <div id="photo-del-dialog" class="sheet hidden">
+    <div class="sheet-card small">
+      <h2>Delete this photo?</h2>
+      <img id="photo-del-img" class="photo-del-img" alt="">
+      <p class="hint" id="photo-del-msg">It will be removed from the frame for good.</p>
+      <div class="row-right">
+        <button class="btn ghost" id="photo-del-cancel">Keep it</button>
+        <button class="btn danger" id="photo-del-ok">Delete</button>
+      </div>
     </div>
   </div>
 

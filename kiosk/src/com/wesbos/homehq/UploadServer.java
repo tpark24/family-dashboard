@@ -33,17 +33,19 @@ final class UploadServer extends Thread {
   private final String key;
   private final byte[] page;
   private final byte[] calendarPage;
+  private final byte[] recipePage;
   private ServerSocket server;
   // Calendars sent from a phone, waiting for the dashboard to pick them up (JSON objects).
   // shortcut: kept in memory only, so one sent just before the app restarts is lost; resend it.
   private final java.util.List<String> pendingCalendars = new java.util.ArrayList<>();
 
-  UploadServer(String key, byte[] page, byte[] calendarPage) {
+  UploadServer(String key, byte[] page, byte[] calendarPage, byte[] recipePage) {
     super("upload-server");
     setDaemon(true);
     this.key = key;
     this.page = page;
     this.calendarPage = calendarPage;
+    this.recipePage = recipePage;
   }
 
   /** Calendars sent since the last call, as a JSON array; clears the list. */
@@ -132,7 +134,10 @@ final class UploadServer extends Thread {
         respond(sock, 200, "text/html", page);
       } else if ("GET".equals(parts[0]) && "/calendar".equals(path)) {
         respond(sock, 200, "text/html", calendarPage);
-      } else if ("POST".equals(parts[0]) && "/calendar".equals(path)) {
+      } else if ("GET".equals(parts[0]) && "/recipe".equals(path)) {
+        respond(sock, 200, "text/html", recipePage);
+      } else if ("POST".equals(parts[0]) && ("/calendar".equals(path) || "/recipe".equals(path))) {
+        boolean recipe = "/recipe".equals(path);
         if (length <= 0 || length > MAX_CALENDAR_BYTES) {
           respond(sock, 413, "text/plain", "Too large".getBytes("UTF-8"));
           return;
@@ -144,9 +149,10 @@ final class UploadServer extends Thread {
           if (n < 0) throw new IOException("cut off");
           off += n;
         }
-        String json = calendarJson(new String(body, "UTF-8"));
+        // A recipe rides along with the phone's calendars, marked so the dashboard opens it instead.
+        String json = recipe ? recipeJson(new String(body, "UTF-8")) : calendarJson(new String(body, "UTF-8"));
         if (json == null) {
-          respond(sock, 400, "text/plain", "That doesn't look like a calendar link.".getBytes("UTF-8"));
+          respond(sock, 400, "text/plain", (recipe ? "That doesn't look like a web page link." : "That doesn't look like a calendar link.").getBytes("UTF-8"));
           return;
         }
         addCalendar(json);
@@ -212,6 +218,16 @@ final class UploadServer extends Thread {
     if (name == null || name.trim().isEmpty()) name = "Calendar";
     if (color == null || !color.matches("#[0-9a-fA-F]{6}")) color = "";
     return "{\"name\":" + jsonString(name.trim()) + ",\"url\":" + jsonString(url) + ",\"color\":" + jsonString(color) + "}";
+  }
+
+  /** The recipe page posts url=... (form encoded). Returns {"recipe": url}, or null unless it's http(s). */
+  static String recipeJson(String form) {
+    String url = Uri.parse("http://x/?" + form).getQueryParameter("url");
+    if (url == null) return null;
+    url = url.trim();
+    String lower = url.toLowerCase(java.util.Locale.ROOT);
+    if (!(lower.startsWith("https://") || lower.startsWith("http://")) || url.length() > 2000) return null;
+    return "{\"recipe\":" + jsonString(url) + "}";
   }
 
   static String jsonString(String s) {

@@ -1047,6 +1047,97 @@
     showPhoneCode($('qr-code'), $('qr-url'), '/');
   }
 
+  // ---------- recipes sent from a phone ----------
+  // Most recipe sites describe the recipe in a schema.org JSON-LD block (what Google reads).
+  // shortcut: sites with only microdata or no structured recipe aren't read; add a microdata pass if that's common.
+  function plain(s) {
+    var t = document.createElement('textarea');
+    t.innerHTML = String(s == null ? '' : s);
+    return t.value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function findRecipe(o) {
+    if (!o || typeof o !== 'object') return null;
+    if (Array.isArray(o)) { for (var i = 0; i < o.length; i++) { var f = findRecipe(o[i]); if (f) return f; } return null; }
+    if ([].concat(o['@type']).indexOf('Recipe') >= 0) return o;
+    return findRecipe(o['@graph']) || findRecipe(o.mainEntity);
+  }
+  function duration(iso) {
+    var m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/.exec(iso || '');
+    if (!m) return '';
+    var mins = (+m[1] || 0) * 1440 + (+m[2] || 0) * 60 + (+m[3] || 0), h = Math.floor(mins / 60);
+    return !mins ? '' : (h ? h + ' hr' + (mins % 60 ? ' ' : '') : '') + (mins % 60 ? mins % 60 + ' min' : '');
+  }
+  function parseRecipe(html, url) {
+    var doc = new DOMParser().parseFromString(html, 'text/html'), r = null;
+    [].forEach.call(doc.querySelectorAll('script[type="application/ld+json"]'), function (sc) {
+      if (r) return;
+      try { r = findRecipe(JSON.parse(sc.textContent)); } catch (e) { /* a broken block; try the next */ }
+    });
+    if (!r) return null;
+    var steps = [];
+    var addStep = function (x) {
+      if (typeof x === 'string') { if (plain(x)) steps.push({ text: plain(x) }); return; }
+      if (!x || typeof x !== 'object') return;
+      if (Array.isArray(x)) { x.forEach(addStep); return; }
+      if (x.itemListElement) { if (x.name) steps.push({ head: plain(x.name) }); addStep(x.itemListElement); return; }
+      if (x.text || x.name) steps.push({ text: plain(x.text || x.name) });
+    };
+    // Some sites put all the steps in one string, one per line.
+    if (typeof r.recipeInstructions === 'string') r.recipeInstructions.replace(/<\/?(p|li|br)[^>]*>/gi, '\n').split(/\n+/).forEach(addStep);
+    else addStep(r.recipeInstructions);
+    var img = r.image;
+    if (Array.isArray(img)) img = img[0];
+    if (img && typeof img === 'object') img = img.url;
+    var yields = [].concat(r.recipeYield || [])[0];
+    return {
+      url: url, name: plain(r.name) || 'Recipe', image: typeof img === 'string' ? img : '',
+      serves: yields ? plain(yields) : '', time: duration(r.totalTime) || duration(r.cookTime),
+      ingredients: [].concat(r.recipeIngredient || r.ingredients || []).map(plain).filter(Boolean), steps: steps
+    };
+  }
+  function openRecipeQr() {
+    show($('recipe-qr-dialog'));
+    showPhoneCode($('recipe-qr-code'), $('recipe-qr-url'), '/recipe');
+  }
+  function loadRecipe(url) {
+    toast('Getting the recipe…');
+    fetch('/__page?u=' + encodeURIComponent(url)).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then(function (html) {
+      var rec = parseRecipe(html, url);
+      if (!rec || !rec.ingredients.length) { toast('Couldn’t find a recipe on that page. Try the page with the full recipe.', 9000); return; }
+      hide($('recipe-qr-dialog'));
+      try { localStorage.setItem('fd:recipe', JSON.stringify(rec)); } catch (e) { /* stays up until reload */ }
+      showRecipe(rec);
+    }).catch(function () { toast('Couldn’t open that page. Some sites block other devices; try another site.', 9000); });
+  }
+  function showRecipe(r) {
+    $('recipe-title').textContent = r.name;
+    $('recipe-meta').textContent = [r.time, r.serves ? 'Serves ' + r.serves.replace(/^serves\s*/i, '') : '', r.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]].filter(Boolean).join(' · ');
+    var img = $('recipe-img');
+    img.classList.toggle('hidden', !r.image);
+    img.onerror = function () { img.classList.add('hidden'); };
+    img.src = r.image || '';
+    var ing = $('recipe-ingredients'), steps = $('recipe-steps');
+    ing.innerHTML = '';
+    steps.innerHTML = '';
+    // Tap an ingredient or step to mark it done.
+    r.ingredients.forEach(function (t) { var li = el('li', null, t); li.addEventListener('click', function () { li.classList.toggle('done'); }); ing.appendChild(li); });
+    var n = 0;
+    r.steps.forEach(function (s) {
+      if (s.head) { steps.appendChild(el('li', 'recipe-section', s.head)); return; }
+      var li = el('li', 'recipe-step');
+      li.appendChild(el('span', 'recipe-num', String(++n)));
+      li.appendChild(el('span', null, s.text));
+      li.addEventListener('click', function () { li.classList.toggle('done'); });
+      steps.appendChild(li);
+    });
+    $('recipe-body').scrollTop = 0;
+    $('toast').classList.add('hidden');
+    show($('recipe-view'));
+  }
+
   // ---------- fun fact & countdown ----------
   // One fact per calendar day (local time), the same all day.
   function renderFact() {
@@ -1241,9 +1332,10 @@
   var pendingTick = 0;
   function checkPhoneCalendars() {
     if (!IN_KIOSK) return;
-    if (!(isOpen('cal-dialog') || isOpen('guide') || isOpen('settings')) && pendingTick++ % 12) return;
+    if (!(isOpen('cal-dialog') || isOpen('guide') || isOpen('settings') || isOpen('recipe-qr-dialog')) && pendingTick++ % 12) return;
     fetch('/__pending-calendars').then(function (r) { return r.json(); }).then(function (list) {
       list.forEach(function (c) {
+        if (c.recipe) { loadRecipe(c.recipe); return; }
         if (state.calendars.some(function (x) { return x.url === c.url; })) {
           toast('“' + c.name + '” is already connected.');
           return;
@@ -1489,7 +1581,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view');
     if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -1625,6 +1717,14 @@
   on('photo-del-ok', deletePhotos);
   on('photos-delete', askDeletePhotos);
   on('qr-close', function () { hide($('qr-dialog')); });
+  on('btn-recipe', openRecipeQr);
+  on('recipe-qr-close', function () { hide($('recipe-qr-dialog')); });
+  on('recipe-close', function () {
+    hide($('recipe-view'));
+    try { localStorage.removeItem('fd:recipe'); } catch (e) { /* nothing saved */ }
+  });
+  // A recipe stays up until it's closed, even if the dashboard reloads.
+  try { var savedRecipe = JSON.parse(localStorage.getItem('fd:recipe')); if (savedRecipe && savedRecipe.name) showRecipe(savedRecipe); } catch (e) { /* none saved */ }
   on('note-delete', deleteNote);
   on('guide-again', openGuide);
   on('reset', resetAll);

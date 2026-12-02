@@ -17,6 +17,9 @@
       <button class="icon-btn svg" id="btn-edit" aria-label="Arrange the home screen">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="9" height="12" rx="2.5"/><rect x="13" y="2" width="9" height="7" rx="2.5"/><rect x="13" y="11" width="9" height="11" rx="2.5"/><rect x="2" y="16" width="9" height="6" rx="2.5"/></svg>
       </button>
+      <button class="icon-btn svg" id="btn-recipe" aria-label="Show a recipe from your phone">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><path d="M12 7a8.5 8.5 0 0 0-8.5 8.5h17A8.5 8.5 0 0 0 12 7z"/><rect x="1.5" y="17" width="21" height="2.4" rx="1.2"/></svg>
+      </button>
       <button class="icon-btn svg" id="btn-photos" aria-label="Show photos">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/><circle cx="8" cy="8" r="2"/></svg>
       </button>
@@ -134,7 +137,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 15</p>
+        <p class="hint build">Build 16</p>
       </div>
     </div>
   </div>
@@ -251,6 +254,45 @@
   </div>
 
   <!-- Phone upload QR code -->
+  <div id="recipe-qr-dialog" class="sheet hidden">
+    <div class="sheet-card small qr-card">
+      <h2>Show a recipe from your phone</h2>
+      <div class="qr-row">
+        <div id="recipe-qr-code" class="qr-code"></div>
+        <ol class="qr-steps">
+          <li>Make sure the phone is on the same Wi-Fi as this frame.</li>
+          <li>Point the phone's camera at this code and tap the link.</li>
+          <li>Paste the recipe's web address and tap <b>Show on the frame</b>.</li>
+        </ol>
+      </div>
+      <p class="hint" id="recipe-qr-url"></p>
+      <div class="row-right"><button class="btn" id="recipe-qr-close">Done</button></div>
+    </div>
+  </div>
+
+  <div id="recipe-view" class="sheet hidden">
+    <div class="sheet-card recipe-card">
+      <div class="sheet-head">
+        <div class="recipe-head-text">
+          <h2 id="recipe-title"></h2>
+          <div class="hint" id="recipe-meta"></div>
+        </div>
+        <button class="btn" id="recipe-close" aria-label="Close the recipe">✕ Close</button>
+      </div>
+      <div class="sheet-body recipe-body" id="recipe-body">
+        <div class="recipe-side">
+          <img id="recipe-img" class="recipe-img hidden" alt="">
+          <h3>Ingredients</h3>
+          <ul id="recipe-ingredients" class="recipe-ingredients"></ul>
+        </div>
+        <div class="recipe-main">
+          <h3>Steps</h3>
+          <ol id="recipe-steps" class="recipe-steps"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="qr-dialog" class="sheet hidden">
     <div class="sheet-card small qr-card">
       <h2>Add photos from a phone</h2>

@@ -423,3 +423,17 @@ body.dark .icon-btn { background: var(--card); }
 .w-fact.shape-wide h2, .shape-wide.w-sports h2 { font-size: 18px; margin-bottom: 4px; }
 .carousel-empty.size-small h2 { font-size: 18px; margin-bottom: 4px; }
 .carousel-empty.size-small p { margin: 0; font-size: 16px; }
+/* recipe */
+.recipe-card { width: 96%; max-width: none; height: 94%; max-height: none; }
+.recipe-head-text { min-width: 0; margin-right: 16px; }
+.recipe-head-text h2 { font-size: 30px; }
+.recipe-body { display: flex; align-items: flex-start; padding-top: 16px; }
+.recipe-side { width: 36%; flex: none; margin-right: 32px; }
+.recipe-main { flex: 1; min-width: 0; }
+.recipe-img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 14px; margin-bottom: 8px; }
+.recipe-ingredients, .recipe-steps { list-style: none; margin: 0; padding: 0; font-size: 21px; line-height: 1.4; }
+.recipe-ingredients li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.recipe-step { display: flex; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.recipe-num { flex: none; width: 34px; height: 34px; margin-right: 14px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; text-align: center; line-height: 34px; font-size: 18px; }
+.recipe-section { font-weight: 700; padding: 16px 0 4px; }
+.recipe-ingredients li.done, .recipe-step.done { opacity: .4; text-decoration: line-through; }

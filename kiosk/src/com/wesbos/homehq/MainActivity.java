@@ -45,6 +45,17 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.TrustManagerFactory;
+import javax.net.ssl.X509TrustManager;
 import java.net.URL;
 import java.util.HashMap;
 import java.util.Locale;
@@ -454,7 +465,8 @@ public class MainActivity extends Activity {
         || u.getPort() != LOCAL_PORT) return null;
     String path = u.getPath();
     if (path == null || path.isEmpty()) path = "/";
-    if (path.equals("/__ics")) return fetchCalendar(u.getQueryParameter("u"));
+    if (path.equals("/__ics")) return fetchRemote(u.getQueryParameter("u"), "text/calendar");
+    if (path.equals("/__page")) return fetchRemote(u.getQueryParameter("u"), "text/html");
     if (path.startsWith("/__photos")) return photo(path.substring("/__photos".length()));
     if (path.equals("/__pending-calendars")) {
       Map<String, String> h = new HashMap<>();
@@ -509,7 +521,7 @@ public class MainActivity extends Activity {
       prefs.edit().putString(PREF_UPLOAD_KEY, key).apply();
     }
     try {
-      uploads = new UploadServer(key, readAsset("/upload.html"), readAsset("/calendar.html"));
+      uploads = new UploadServer(key, readAsset("/upload.html"), readAsset("/calendar.html"), readAsset("/recipe.html"));
       uploads.start();
     } catch (IOException e) {
       Log.w(TAG, "No upload page bundled; phone uploads are off", e);
@@ -520,7 +532,8 @@ public class MainActivity extends Activity {
    * Calendar feeds (Google, iCloud, Outlook) send no CORS headers, so the page can't fetch them
    * itself. This fetches one for the page. Only http(s) URLs; runs on WebView's IO thread.
    */
-  private WebResourceResponse fetchCalendar(String target) {
+  /** Fetches a calendar feed or a recipe page for the dashboard, which can't read other sites itself. */
+  private WebResourceResponse fetchRemote(String target, String mime) {
     Map<String, String> headers = new HashMap<>();
     headers.put("Cache-Control", "no-cache");
     if (target != null && target.startsWith("webcal://")) target = "https://" + target.substring(9);
@@ -529,6 +542,9 @@ public class MainActivity extends Activity {
     }
     try {
       HttpURLConnection c = (HttpURLConnection) new URL(target).openConnection();
+      if (c instanceof HttpsURLConnection) ((HttpsURLConnection) c).setSSLSocketFactory(tls());
+      // Some recipe sites refuse requests that don't look like a browser.
+      c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 6.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36");
       c.setConnectTimeout(15000);
       c.setReadTimeout(30000);
       c.setInstanceFollowRedirects(true);
@@ -536,11 +552,48 @@ public class MainActivity extends Activity {
       if (code != 200) {
         return new WebResourceResponse("text/plain", "utf-8", 502, "Upstream " + code, headers, null);
       }
-      return new WebResourceResponse("text/calendar", "utf-8", 200, "OK", headers, c.getInputStream());
-    } catch (IOException e) {
-      Log.w(TAG, "Calendar fetch failed", e);
+      return new WebResourceResponse(mime, "utf-8", 200, "OK", headers, c.getInputStream());
+    } catch (IOException | GeneralSecurityException e) {
+      Log.w(TAG, "Fetch failed for " + mime, e);
       return new WebResourceResponse("text/plain", "utf-8", 502, "Bad Gateway", headers, null);
     }
+  }
+
+  // Android 6 predates the Let's Encrypt roots that many sites now chain to, so trust the bundled
+  // ISRG roots as well as the system's. Only used for the kiosk's own fetches, not the WebView.
+  private SSLSocketFactory tlsFactory;
+
+  private synchronized SSLSocketFactory tls() throws IOException, GeneralSecurityException {
+    if (tlsFactory != null) return tlsFactory;
+    TrustManagerFactory sysF = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+    sysF.init((KeyStore) null);
+    KeyStore extra = KeyStore.getInstance(KeyStore.getDefaultType());
+    extra.load(null, null);
+    CertificateFactory cf = CertificateFactory.getInstance("X.509");
+    for (String name : new String[] {"isrg-root-x1", "isrg-root-x2"}) {
+      extra.setCertificateEntry(name, cf.generateCertificate(new ByteArrayInputStream(readAsset("/certs/" + name + ".pem"))));
+    }
+    TrustManagerFactory extraF = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+    extraF.init(extra);
+    final X509TrustManager sys = (X509TrustManager) sysF.getTrustManagers()[0];
+    final X509TrustManager isrg = (X509TrustManager) extraF.getTrustManagers()[0];
+    X509TrustManager both = new X509TrustManager() {
+      @Override public void checkClientTrusted(X509Certificate[] chain, String auth) throws CertificateException {
+        sys.checkClientTrusted(chain, auth);
+      }
+      @Override public void checkServerTrusted(X509Certificate[] chain, String auth) throws CertificateException {
+        try {
+          sys.checkServerTrusted(chain, auth);
+        } catch (CertificateException e) {
+          isrg.checkServerTrusted(chain, auth);
+        }
+      }
+      @Override public X509Certificate[] getAcceptedIssuers() { return sys.getAcceptedIssuers(); }
+    };
+    SSLContext ctx = SSLContext.getInstance("TLS");
+    ctx.init(null, new TrustManager[] {both}, null);
+    tlsFactory = ctx.getSocketFactory();
+    return tlsFactory;
   }
 
   // Photos copied to the frame's Pictures or DCIM folders (adb push or USB). Needs

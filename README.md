@@ -49,6 +49,9 @@ On Windows, run the script from Git Bash or WSL.
 
 ## Developing
 
+The build number at the bottom of Settings (`site/index.html`, "Build N") goes up by 1 with every
+version installed on a frame.
+
 `site/` is plain HTML/CSS/JS with no build step; open `site/index.html` through any local web
 server to preview (calendars only load there when the feed allows it, the frame app proxies
 them). Keep it working on the frame's old WebView (Chrome 61): no `?.`/`??`, no flex `gap`, no

@@ -75,7 +75,9 @@
     s.widgets.forEach(function (w) { if (w.id === 'note') w.id = 'notes'; });
     s.widgets = s.widgets.filter(function (w) { return WIDGETS[w.id]; });
     d.widgets.forEach(function (dw) {
-      if (!s.widgets.some(function (x) { return x.id === dw.id; })) s.widgets.push({ id: dw.id, on: false });
+      // A box added in a newer build starts off-screen with a position, so the layout check below
+      // doesn't mistake it for an old save and rearrange everyone's screen.
+      if (!s.widgets.some(function (x) { return x.id === dw.id; })) s.widgets.push({ id: dw.id, on: false, x: 0, y: 0, w: dw.w, h: dw.h });
     });
     // Older versions stored a size name instead of a grid position: lay those out again.
     if (s.widgets.some(function (w) { return typeof w.x !== 'number'; })) {

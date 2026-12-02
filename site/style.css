@@ -392,6 +392,11 @@ body.dark .icon-btn { background: var(--card); }
 .shape-narrow .wx-day-icon { font-size: 22px; margin: 0 4px; }
 /* One row tall: today on the left, the next days on the right. */
 .shape-wide .wx-body { flex-direction: row; align-items: center; }
+/* The frame draws emoji taller than their font size, so keep the row short enough to clear the edges. */
+.w-weather.shape-wide { padding-top: 12px; padding-bottom: 12px; }
+.shape-wide .wx-icon { font-size: 44px; }
+.shape-wide .wx-temp { font-size: 52px; }
+.shape-wide .wx-desc { margin-top: 4px; }
 .shape-wide .wx-days { flex: 1; margin: 0 0 0 24px; justify-content: space-around; }
 .nowrap { white-space: nowrap; }
 #wx-results .add-item { padding: 12px 16px; font-size: 20px; }

@@ -14,7 +14,7 @@
     fact: { label: 'Fun fact', desc: 'Something new to learn every day', icon: '💡', min: [2, 1], def: [2, 1] },
     countdown: { label: 'Countdown', desc: 'Days left until a date you pick', icon: '⏳', min: [1, 1], def: [2, 1] },
     weather: { label: 'Weather', desc: 'Today’s weather and the next few days', icon: '🌤️', min: [1, 1], def: [2, 2] },
-    sports: { label: 'My teams', desc: 'Today’s game, live score or next game for your teams', icon: '🏆', min: [2, 1], def: [2, 2] },
+    sports: { label: 'Sports', desc: 'Today’s game, live score or next game for your teams', icon: '🏆', min: [2, 1], def: [2, 2] },
     carousel: { label: 'Carousel', desc: 'Takes turns showing boxes you pick', icon: '🎠', min: [2, 1], def: [2, 2] }
   };
   var COLS = 6, ROWS = 4; // the home screen grid
@@ -276,7 +276,7 @@
     },
     sports: function (box) {
       box.addEventListener('click', openSports);
-      box.appendChild(el('h2', null, '🏆 My teams'));
+      box.appendChild(el('h2', null, '🏆 Sports'));
       box.appendChild(el('div', 'sp-body'));
       renderSports();
     },

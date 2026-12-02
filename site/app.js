@@ -11,7 +11,7 @@
     todo: { label: 'To-do list', desc: 'A checklist you tick off with a tap', icon: '✅', min: [2, 2], def: [2, 4] },
     notes: { label: 'Notes', desc: 'Sticky notes for messages and reminders', icon: '📝', min: [2, 2], def: [2, 3] },
     photos: { label: 'Photos', desc: 'A changing photo from the frame', icon: '🖼️', min: [1, 1], def: [2, 2] },
-    fact: { label: 'Fun fact', desc: 'Something new to learn; tap for another', icon: '💡', min: [2, 1], def: [2, 1] },
+    fact: { label: 'Fun fact', desc: 'Something new to learn every day', icon: '💡', min: [2, 1], def: [2, 1] },
     countdown: { label: 'Countdown', desc: 'Days left until a date you pick', icon: '⏳', min: [1, 1], def: [2, 1] }
   };
   var COLS = 6, ROWS = 4; // the home screen grid
@@ -249,8 +249,6 @@
     fact: function (box) {
       box.appendChild(el('h2', null, '💡 Fun fact'));
       box.appendChild(el('p', 'fact-text', ''));
-      box.appendChild(el('div', 'hint', 'Tap for another'));
-      box.addEventListener('click', function () { factIdx++; renderFact(); });
       renderFact();
     },
     countdown: function (box) {
@@ -676,11 +674,12 @@
   }
 
   // ---------- fun fact & countdown ----------
-  var factIdx = Math.floor(Date.now() / 3600000); // a new fact every hour
+  // One fact per calendar day (local time), the same all day.
   function renderFact() {
     var t = document.querySelector('.fact-text');
     var facts = window.FUN_FACTS || [];
-    if (t && facts.length) t.textContent = facts[factIdx % facts.length];
+    var now = new Date(), day = Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
+    if (t && facts.length) t.textContent = facts[day % facts.length];
   }
   function countdownText() {
     var parts = (state.countdown.date || '').split('-');
@@ -1155,6 +1154,5 @@
   setInterval(checkPhoneCalendars, 5000);
   setInterval(nextWidgetPhoto, 30000);
   // Drop finished events, roll over to the next day, and keep the countdown current.
-  setInterval(function () { renderAgenda(); renderCountdown(); }, 5 * 60000);
-  setInterval(function () { factIdx++; renderFact(); }, 60 * 60000);
+  setInterval(function () { renderAgenda(); renderCountdown(); renderFact(); }, 5 * 60000);
 })();

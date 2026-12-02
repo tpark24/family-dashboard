@@ -206,7 +206,6 @@ body.editing .widget.swap-target { border-color: var(--ink); border-width: 6px; 
 .size-small .cd-num { font-size: 56px; }
 .size-small .cd-label { font-size: 17px; margin-top: 2px; }
 .w-fact.size-small h2 { display: none; }
-.w-fact.size-small .hint { display: none; }
 
 /* ---------- sheets (settings, dialogs) ---------- */
 .sheet {

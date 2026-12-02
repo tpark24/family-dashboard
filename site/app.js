@@ -278,11 +278,11 @@
       box.setAttribute('data-id', w.id);
       place(box, w);
       root.appendChild(box);
-      builders[w.id](box);
       if (editMode) addEditChrome(box, w);
+      else builders[w.id](box);
     });
     if (!on.length && !editMode) {
-      var empty = el('section', 'widget empty', 'Nothing on the home screen. Tap ✏️ to add boxes.');
+      var empty = el('section', 'widget empty', 'Nothing on the home screen. Tap the tiles button at the top to add boxes.');
       place(empty, { x: 0, y: 0, w: COLS, h: ROWS });
       root.appendChild(empty);
     }
@@ -314,7 +314,7 @@
       b.addEventListener('click', function () { addWidget(w); });
       tray.appendChild(b);
     });
-    $('edit-msg').textContent = 'Drag a box to move it. Drag its ◢ corner to resize.';
+    $('edit-msg').textContent = 'Drag a box to move it, or onto another box to swap. Drag ◢ to resize.';
   }
   function addWidget(w) {
     var placed = state.widgets.filter(function (x) { return x.on; }).map(rectOf);
@@ -342,47 +342,91 @@
     box.appendChild(grip);
     box.addEventListener('pointerdown', function (e) { startDrag(e, box, w, e.target === grip ? 'resize' : 'move'); });
   }
-  function cellAt(cx, cy) {
-    var els = document.elementsFromPoint(cx, cy);
-    for (var i = 0; i < els.length; i++) {
-      if (els[i].classList.contains('cell')) return { x: +els[i].getAttribute('data-x'), y: +els[i].getAttribute('data-y') };
+  // Cell rects are measured once when a drag starts, so moving a finger only does arithmetic.
+  function measureCells() {
+    return Array.prototype.map.call($('widgets').querySelectorAll('.cell'), function (c) {
+      var r = c.getBoundingClientRect();
+      return { x: +c.getAttribute('data-x'), y: +c.getAttribute('data-y'), cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+    });
+  }
+  function nearestCell(cells, px, py) {
+    var best = null, bd = Infinity;
+    for (var i = 0; i < cells.length; i++) {
+      var d = (cells[i].cx - px) * (cells[i].cx - px) + (cells[i].cy - py) * (cells[i].cy - py);
+      if (d < bd) { bd = d; best = cells[i]; }
     }
-    return null;
+    return best;
+  }
+  function widgetAtCell(c, except) {
+    return state.widgets.filter(function (w) {
+      return w.on && w !== except && c.x >= w.x && c.x < w.x + w.w && c.y >= w.y && c.y < w.y + w.h;
+    })[0];
   }
   function startDrag(e, box, w, mode) {
     if (e.target.classList.contains('edit-del')) return;
-    var c = cellAt(e.clientX, e.clientY);
+    var cells = measureCells(), c = nearestCell(cells, e.clientX, e.clientY);
     if (!c) return;
     e.preventDefault();
     box.setPointerCapture(e.pointerId);
-    drag = { box: box, w: w, mode: mode, from: rectOf(w), grab: { x: c.x - w.x, y: c.y - w.y }, result: null };
+    drag = {
+      box: box, w: w, mode: mode, cells: cells, from: rectOf(w), grab: { x: c.x - w.x, y: c.y - w.y },
+      sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, key: '', result: null, frame: 0
+    };
     box.classList.add('dragging');
   }
   function moveDrag(e) {
     if (!drag) return;
-    var c = cellAt(e.clientX, e.clientY);
-    if (!c) return;
-    var w = drag.w, min = WIDGETS[w.id].min, f = drag.from, r;
+    drag.px = e.clientX;
+    drag.py = e.clientY;
+    if (!drag.frame) drag.frame = requestAnimationFrame(dragFrame);
+  }
+  function dragFrame() {
+    if (!drag) return;
+    drag.frame = 0;
+    // The box follows the finger right away; the layout preview only changes when the cell does.
+    if (drag.mode === 'move') drag.box.style.transform = 'translate(' + (drag.px - drag.sx) + 'px,' + (drag.py - drag.sy) + 'px)';
+    var c = nearestCell(drag.cells, drag.px, drag.py);
+    var key = c.x + ',' + c.y;
+    if (key === drag.key) return;
+    drag.key = key;
+    var w = drag.w, min = WIDGETS[w.id].min, f = drag.from, result = null, target = null;
     if (drag.mode === 'move') {
-      r = { x: Math.min(Math.max(0, c.x - drag.grab.x), COLS - f.w), y: Math.min(Math.max(0, c.y - drag.grab.y), ROWS - f.h), w: f.w, h: f.h };
+      target = widgetAtCell(c, w);
+      if (target) {
+        // Dropped on another box: trade places (and sizes) when both still fit their minimum size,
+        // otherwise keep this box's size at the target's spot and let the others make room.
+        var tMin = WIDGETS[target.id].min;
+        if (target.w >= min[0] && target.h >= min[1] && f.w >= tMin[0] && f.h >= tMin[1]) {
+          result = {};
+          state.widgets.forEach(function (o) { if (o.on) result[o.id] = rectOf(o); });
+          result[w.id] = rectOf(target);
+          result[target.id] = f;
+        } else {
+          result = arrange(w, { x: Math.min(target.x, COLS - f.w), y: Math.min(target.y, ROWS - f.h), w: f.w, h: f.h }, f);
+        }
+      } else {
+        result = arrange(w, { x: Math.min(Math.max(0, c.x - drag.grab.x), COLS - f.w), y: Math.min(Math.max(0, c.y - drag.grab.y), ROWS - f.h), w: f.w, h: f.h }, f);
+      }
     } else {
-      r = { x: f.x, y: f.y, w: Math.max(min[0], c.x - f.x + 1), h: Math.max(min[1], c.y - f.y + 1) };
+      var r = { x: f.x, y: f.y, w: Math.max(min[0], c.x - f.x + 1), h: Math.max(min[1], c.y - f.y + 1) };
       r.w = Math.min(r.w, COLS - f.x);
       r.h = Math.min(r.h, ROWS - f.y);
+      result = arrange(w, r, f);
     }
-    var result = arrange(w, r, f);
     drag.box.classList.toggle('invalid', !result);
+    Array.prototype.forEach.call($('widgets').querySelectorAll('.widget[data-id]'), function (b) {
+      var id = b.getAttribute('data-id');
+      b.classList.toggle('swap-target', !!target && id === target.id);
+      if (result && b !== drag.box && result[id]) place(b, result[id]);
+    });
     if (!result) return;
     drag.result = result;
-    // Preview: move every box to where it would land.
-    Array.prototype.forEach.call($('widgets').querySelectorAll('.widget[data-id]'), function (b) {
-      var nr = result[b.getAttribute('data-id')];
-      if (nr) place(b, nr);
-    });
+    if (drag.mode === 'resize') place(drag.box, result[w.id]);
   }
   function endDrag() {
     if (!drag) return;
     var result = drag.result;
+    cancelAnimationFrame(drag.frame);
     drag = null;
     if (result) {
       state.widgets.forEach(function (w) {
@@ -398,7 +442,7 @@
   function startPress(e) {
     if (editMode || !e.target.closest || !e.target.closest('.widget')) return;
     cancelPress();
-    pressTimer = setTimeout(enterEdit, 800);
+    pressTimer = setTimeout(enterEdit, 500);
     pressStart = { x: e.clientX, y: e.clientY };
   }
   var pressStart = null;
@@ -817,7 +861,7 @@
     { emoji: '✅', title: 'Your to-do list', text: 'Tap “Add something…”. A typing box opens at the top of the screen, above the keyboard. Type, then tap Add. Tap an item to check it off. Tap × to remove it.' },
     { emoji: '📝', title: 'Your notes', text: 'Tap “+ New note” to write one. It opens at the top of the screen so the keyboard never hides your words. Tap a note to read or change it, pick a color, or delete it.' },
     { emoji: '🖼️', title: 'Your photos', text: 'When nobody touches the screen for a few minutes, your photos fill the screen. Tap anywhere to come back. To add photos, anyone on your Wi-Fi can scan a code with their phone camera.', extra: 'photos' },
-    { emoji: '⚙️', title: 'Make it yours', text: 'Tap ✏️ (or hold a finger on any box) to rearrange the home screen: drag boxes to move them, drag the ◢ corner to resize, add a photo box or a countdown. Tap ⚙️ for colors, fonts, text size and night mode.' },
+    { emoji: '⚙️', title: 'Make it yours', text: 'Tap the tiles button at the top (or hold a finger on any box) to rearrange the home screen: drag a box to move it, drop it on another box to swap, drag the ◢ corner to resize, or add a photo box or a countdown. Tap ⚙️ for colors, fonts, text size and night mode.' },
     { emoji: '✋', title: 'If you get stuck', text: 'Hold two fingers still on the screen for 2 seconds to open the frame menu (Wi-Fi, reload). Settings → Reset the dashboard erases everything and shows this tour again.' }
   ];
   var guideStep = 0;
@@ -935,6 +979,7 @@
 
   applyLook();
   renderHeader();
+  tickClock();
   renderWidgets();
   refreshCalendars();
   if (!state.guided) openGuide();

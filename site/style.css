@@ -72,6 +72,8 @@ body.editing .edit-bar { display: flex; }
   font-size: 32px;
 }
 .icon-btn:active { transform: scale(0.95); }
+.icon-btn svg { width: 34px; height: 34px; display: block; margin: 0 auto; }
+.icon-btn.arrange { color: var(--accent); }
 
 /* ---------- buttons ---------- */
 .btn {
@@ -116,19 +118,14 @@ body.editing .edit-bar { display: flex; }
 
 /* edit mode */
 .cell { border: 2px dashed var(--line); border-radius: 16px; }
-body.editing .widget { position: relative; touch-action: none; border: 3px solid var(--accent); animation: wiggle 0.6s ease-in-out infinite alternate; }
-body.editing .widget > * { pointer-events: none; }
-body.editing .widget > .edit-del, body.editing .widget > .edit-resize { pointer-events: auto; }
-body.editing .widget.dragging { animation: none; opacity: 0.9; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); z-index: 5; }
-body.editing .widget.invalid { border-color: var(--danger); }
-@keyframes wiggle { from { transform: rotate(-0.4deg); } to { transform: rotate(0.4deg); } }
-.edit-label {
-  position: absolute; left: 0; right: 0; top: 50%; margin-top: -24px; text-align: center;
-  font-size: 26px; font-weight: 700; color: var(--ink);
+body.editing .widget {
+  position: relative; touch-action: none; border: 3px dashed var(--accent);
+  align-items: center; justify-content: center;
 }
-body.editing .widget > :not(.edit-label):not(.edit-del):not(.edit-resize) { opacity: 0.25; }
-.edit-label { display: none; }
-body.editing .edit-label { display: block; }
+body.editing .widget.dragging { border-style: solid; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); z-index: 5; }
+body.editing .widget.invalid { border-color: var(--danger); }
+body.editing .widget.swap-target { background: var(--line); border-style: solid; }
+.edit-label { font-size: 24px; font-weight: 700; color: var(--ink); text-align: center; pointer-events: none; }
 .edit-del {
   position: absolute; top: 6px; right: 6px; width: 52px; height: 52px; border: 0; border-radius: 50%;
   background: var(--danger); color: #fff; font-size: 30px; line-height: 1; z-index: 2;

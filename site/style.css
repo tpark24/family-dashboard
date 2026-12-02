@@ -353,3 +353,5 @@ body.dark .icon-btn { background: var(--card); }
 .photo-grid button.picked::after { content: "✓"; position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; line-height: 34px;
   border-radius: 50%; background: var(--accent); color: #fff; font-size: 22px; font-weight: 700; text-align: center; }
 .btn:disabled { opacity: 0.45; }
+.cal-range-list { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-gap: 12px; margin: 8px 0; }
+.cal-range-list .btn { margin: 0; padding: 22px 10px; font-size: 22px; }

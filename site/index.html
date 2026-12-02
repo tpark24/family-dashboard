@@ -134,7 +134,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 4</p>
+        <p class="hint build">Build 5</p>
       </div>
     </div>
   </div>
@@ -193,6 +193,15 @@
         <button class="btn ghost" id="note-delete">Delete</button>
         <button class="btn" id="note-done">Done</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Calendar range: opened by tapping the calendar box -->
+  <div id="cal-range-dialog" class="sheet hidden">
+    <div class="sheet-card small">
+      <h2>Show calendar items from</h2>
+      <div class="cal-range-list" id="cal-range-list"></div>
+      <div class="row-right"><button class="btn ghost" id="cal-range-close">Close</button></div>
     </div>
   </div>
 

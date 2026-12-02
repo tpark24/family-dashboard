@@ -46,7 +46,7 @@
         { id: 'notes', on: true, x: 4, y: 0, w: 2, h: 3 }, { id: 'fact', on: true, x: 4, y: 3, w: 2, h: 1 },
         { id: 'photos', on: false, x: 0, y: 0, w: 2, h: 2 }, { id: 'countdown', on: false, x: 0, y: 0, w: 2, h: 1 }
       ],
-      calendars: [], todos: [], notes: [], idleMin: 3, slideSec: 20, guided: false,
+      calendars: [], calRange: 14, todos: [], notes: [], idleMin: 3, slideSec: 20, guided: false,
       countdown: { label: 'Christmas', date: nextChristmas(), slides: false },
       theme: 'cream', accent: '', mode: 'light', nightBy: 'sun', nightFrom: 20, nightTo: 7, font: 'classic', zoom: 1
     };
@@ -205,7 +205,8 @@
   // ---------- widgets ----------
   var builders = {
     calendar: function (box) {
-      box.appendChild(el('h2', null, 'Coming up'));
+      box.addEventListener('click', openCalRange);
+      box.appendChild(el('h2', 'cal-title', ''));
       box.appendChild(el('div', 'agenda', ''));
       renderAgenda();
     },
@@ -712,6 +713,24 @@
   }
 
 
+  // ---------- calendar range (tap the calendar box) ----------
+  var CAL_RANGES = { 1: 'Today', 7: 'This week', 14: 'Next 2 weeks' }; // days from today
+  function openCalRange() {
+    var box = $('cal-range-list');
+    box.innerHTML = '';
+    [1, 7, 14].forEach(function (d) {
+      var b = el('button', 'btn' + (state.calRange === d ? '' : ' ghost'), CAL_RANGES[d]);
+      b.addEventListener('click', function () {
+        state.calRange = d;
+        save();
+        renderAgenda();
+        hide($('cal-range-dialog'));
+      });
+      box.appendChild(b);
+    });
+    show($('cal-range-dialog'));
+  }
+
   // ---------- calendars ----------
   var calData = {}; // url -> ics text
   var calErrors = {};
@@ -753,13 +772,16 @@
     if (!state.calendars.length) {
       box.appendChild(el('p', 'muted', 'No calendar connected yet.'));
       var b = el('button', 'btn', '+ Connect a calendar');
-      b.addEventListener('click', openCalDialog);
+      b.addEventListener('click', function (e) { e.stopPropagation(); openCalDialog(); });
       box.appendChild(b);
       return;
     }
     var now = new Date();
     var from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    var to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 14);
+    var range = CAL_RANGES[state.calRange] ? state.calRange : 14;
+    var title = document.querySelector('.cal-title');
+    if (title) title.textContent = 'Coming up · ' + CAL_RANGES[range];
+    var to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + range);
     var items = [];
     state.calendars.forEach(function (cal) {
       if (!calData[cal.url]) return;
@@ -771,7 +793,7 @@
     items.sort(function (a, b) { return a.start - b.start || (b.allDay - a.allDay); });
     if (!items.length) {
       var anyLoaded = state.calendars.some(function (c) { return calData[c.url]; });
-      box.appendChild(el('p', 'muted', anyLoaded ? 'Nothing on the calendar for the next two weeks.' : 'Loading your calendar…'));
+      box.appendChild(el('p', 'muted', anyLoaded ? (range === 1 ? 'Nothing else on the calendar today.' : range === 7 ? 'Nothing on the calendar this week.' : 'Nothing on the calendar for the next two weeks.') : 'Loading your calendar…'));
       return;
     }
     var lastDay = '';
@@ -1094,14 +1116,14 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('photo-del-dialog');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('photo-del-dialog');
     if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
   // ---------- first-boot guide ----------
   var GUIDE = [
     { emoji: '👋', title: 'Welcome to your dashboard!', text: 'It shows your calendar, a to-do list, notes, a fun fact and your photos. This short tour shows you how it works. Tap Next to keep going.', extra: 'name' },
-    { emoji: '📅', title: 'Your calendar', text: 'The Coming up box lists the next two weeks. Connect Google, iPhone (iCloud) or Outlook calendars, as many as you like. Tap Connect and scan the code with your phone: you paste the link there, no typing on the frame. You can also do this later in Settings.', extra: 'calendar' },
+    { emoji: '📅', title: 'Your calendar', text: 'The Coming up box lists what’s ahead. Tap it to choose today, this week or the next two weeks. Connect Google, iPhone (iCloud) or Outlook calendars, as many as you like. Tap Connect and scan the code with your phone: you paste the link there, no typing on the frame. You can also do this later in Settings.', extra: 'calendar' },
     { emoji: '✅', title: 'Your to-do list', text: 'Tap “Add something…”. A typing box opens at the top of the screen, above the keyboard. Type, then tap Add. Tap an item to check it off. Tap × to remove it.' },
     { emoji: '📝', title: 'Your notes', text: 'Tap “+ New note” to write one. It opens at the top of the screen so the keyboard never hides your words. Tap a note to read or change it, pick a color, or delete it.' },
     { emoji: '🖼️', title: 'Your photos', text: 'When nobody touches the screen for a few minutes, your photos fill the screen. Tap anywhere to come back. To add photos, anyone on your Wi-Fi can scan a code with their phone camera.', extra: 'photos' },
@@ -1211,6 +1233,7 @@
   });
   on('qr-open', openQr);
   on('photos-manage', openPhotoManager);
+  on('cal-range-close', function () { hide($('cal-range-dialog')); });
   on('photos-more', showMorePhotos);
   on('photos-close', function () { hide($('photos-dialog')); });
   on('photo-del-cancel', function () { hide($('photo-del-dialog')); });

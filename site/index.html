@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Family Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <div id="greeting" class="greeting"></div>
+      <div id="today" class="today"></div>
+    </div>
+    <div class="top-buttons">
+      <button class="icon-btn" id="btn-photos" aria-label="Show photos">&#128444;&#65039;</button>
+      <button class="icon-btn" id="btn-settings" aria-label="Settings">&#9881;&#65039;</button>
+    </div>
+  </header>
+
+  <main id="widgets" class="widgets"></main>
+
+  <!-- Idle photo slideshow -->
+  <div id="slideshow" class="slideshow hidden">
+    <img id="slide-a" class="slide" alt="">
+    <img id="slide-b" class="slide" alt="">
+    <div class="slide-clock" id="slide-clock"></div>
+    <div class="slide-empty hidden" id="slide-empty">No photos yet. Copy photos into the frame's <b>Pictures</b> folder and they will show up here.<br><br>Tap anywhere to go back.</div>
+  </div>
+
+  <!-- Settings -->
+  <div id="settings" class="sheet hidden">
+    <div class="sheet-card">
+      <div class="sheet-head">
+        <h2>Settings</h2>
+        <button class="btn" id="settings-done">Done</button>
+      </div>
+      <div class="sheet-body">
+        <section>
+          <h3>Your name</h3>
+          <input id="set-name" type="text" placeholder="e.g. Mom" autocomplete="off">
+        </section>
+        <section>
+          <h3>Home screen</h3>
+          <p class="hint">Turn each box on or off, and use the arrows to change the order.</p>
+          <div id="set-widgets"></div>
+        </section>
+        <section>
+          <h3>Calendars</h3>
+          <div id="set-calendars"></div>
+          <button class="btn" id="cal-add-open">+ Connect a calendar</button>
+          <button class="btn ghost" id="cal-help">How do I find my calendar link?</button>
+        </section>
+        <section>
+          <h3>Photos</h3>
+          <label class="row">Start the slideshow after
+            <select id="set-idle">
+              <option value="1">1 minute</option>
+              <option value="3">3 minutes</option>
+              <option value="5">5 minutes</option>
+              <option value="10">10 minutes</option>
+              <option value="30">30 minutes</option>
+              <option value="0">Never</option>
+            </select>
+          </label>
+          <label class="row">Change photo every
+            <select id="set-slide">
+              <option value="10">10 seconds</option>
+              <option value="20">20 seconds</option>
+              <option value="60">1 minute</option>
+            </select>
+          </label>
+        </section>
+        <section>
+          <h3>Help</h3>
+          <button class="btn ghost" id="guide-again">Show the welcome tour again</button>
+          <button class="btn danger" id="reset">Reset the dashboard</button>
+          <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connect calendar dialog -->
+  <div id="cal-dialog" class="sheet hidden">
+    <div class="sheet-card small">
+      <h2>Connect a calendar</h2>
+      <label>Name<input id="cal-name" type="text" placeholder="e.g. Family" autocomplete="off"></label>
+      <label>Calendar link (iCal / ICS address)<input id="cal-url" type="url" placeholder="https://… or webcal://…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="colors" id="cal-colors"></div>
+      <p class="hint" id="cal-status"></p>
+      <div class="row-right">
+        <button class="btn ghost" id="cal-cancel">Cancel</button>
+        <button class="btn" id="cal-save">Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Calendar link help -->
+  <div id="cal-help-dialog" class="sheet hidden">
+    <div class="sheet-card small">
+      <h2>Finding your calendar link</h2>
+      <p>Your calendar app can give you a private web address (it ends in <b>.ics</b>). Paste or type it here and the dashboard keeps it up to date.</p>
+      <p><b>Google Calendar:</b> on a computer, open calendar.google.com, then Settings, click your calendar on the left, and copy <i>Secret address in iCal format</i>.</p>
+      <p><b>iPhone / iCloud:</b> in the Calendar app tap Calendars, tap the &#9432; next to a calendar, turn on <i>Public Calendar</i>, and tap <i>Share Link</i>.</p>
+      <p><b>Outlook:</b> on outlook.com go to Settings, Calendar, Shared calendars, <i>Publish a calendar</i>, and copy the ICS link.</p>
+      <p class="hint">Tip: text the link to yourself, then ask whoever set up this frame to add it for you.</p>
+      <div class="row-right"><button class="btn" id="cal-help-close">Got it</button></div>
+    </div>
+  </div>
+
+  <!-- First-boot guide -->
+  <div id="guide" class="guide hidden">
+    <div class="guide-card">
+      <div class="guide-emoji" id="guide-emoji"></div>
+      <h2 id="guide-title"></h2>
+      <p id="guide-text"></p>
+      <div id="guide-extra"></div>
+      <div class="guide-dots" id="guide-dots"></div>
+      <div class="row-right">
+        <button class="btn ghost" id="guide-back">Back</button>
+        <button class="btn" id="guide-next">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="ics.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

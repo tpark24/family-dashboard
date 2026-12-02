@@ -12,7 +12,8 @@
     notes: { label: 'Notes', desc: 'Sticky notes for messages and reminders', icon: '📝', min: [2, 2], def: [2, 3] },
     photos: { label: 'Photos', desc: 'A changing photo from the frame', icon: '🖼️', min: [1, 1], def: [2, 2] },
     fact: { label: 'Fun fact', desc: 'Something new to learn every day', icon: '💡', min: [2, 1], def: [2, 1] },
-    countdown: { label: 'Countdown', desc: 'Days left until a date you pick', icon: '⏳', min: [1, 1], def: [2, 1] }
+    countdown: { label: 'Countdown', desc: 'Days left until a date you pick', icon: '⏳', min: [1, 1], def: [2, 1] },
+    carousel: { label: 'Carousel', desc: 'Takes turns showing boxes you pick', icon: '🎠', min: [2, 1], def: [2, 2] }
   };
   var COLS = 6, ROWS = 4; // the home screen grid
   // Light and dark palettes per theme: [bg, card, ink, muted, line, accent]
@@ -44,8 +45,10 @@
       widgets: [
         { id: 'calendar', on: true, x: 0, y: 0, w: 2, h: 4 }, { id: 'todo', on: true, x: 2, y: 0, w: 2, h: 4 },
         { id: 'notes', on: true, x: 4, y: 0, w: 2, h: 3 }, { id: 'fact', on: true, x: 4, y: 3, w: 2, h: 1 },
-        { id: 'photos', on: false, x: 0, y: 0, w: 2, h: 2 }, { id: 'countdown', on: false, x: 0, y: 0, w: 2, h: 1 }
+        { id: 'photos', on: false, x: 0, y: 0, w: 2, h: 2 }, { id: 'countdown', on: false, x: 0, y: 0, w: 2, h: 1 },
+        { id: 'carousel', on: false, x: 0, y: 0, w: 2, h: 2 }
       ],
+      carousel: [],
       calendars: [], calRange: 14, todos: [], notes: [], idleMin: 3, slideSec: 20, guided: false,
       countdown: { label: 'Christmas', date: nextChristmas(), slides: false },
       theme: 'cream', accent: '', mode: 'light', nightBy: 'sun', nightFrom: 20, nightTo: 7, font: 'classic', zoom: 1
@@ -257,8 +260,88 @@
       box.appendChild(el('div', 'cd-num', ''));
       box.appendChild(el('div', 'cd-label', ''));
       renderCountdown();
+    },
+    carousel: function (box) {
+      var items = carouselItems();
+      if (!items.length) {
+        box.classList.add('carousel-empty');
+        box.appendChild(el('h2', null, '🎠 Carousel'));
+        box.appendChild(el('p', 'muted', 'Tap to pick boxes to take turns here.'));
+        box.addEventListener('click', openCarouselPicker);
+        return;
+      }
+      box.appendChild(el('div', 'carousel-slide'));
+      var change = el('button', 'carousel-change', 'Change');
+      change.addEventListener('click', function (e) { e.stopPropagation(); openCarouselPicker(); });
+      box.appendChild(change);
+      box.appendChild(el('div', 'carousel-dots'));
+      box.addEventListener('pointerdown', function () { carouselTouched = Date.now(); });
+      showCarouselItem(false);
     }
   };
+
+  // ---------- carousel: one box that takes turns showing other boxes ----------
+  var CAROUSEL_SEC = 15, carouselIdx = 0, carouselShownAt = 0, carouselTouched = 0;
+  // A box can't be in the carousel and on the home screen at once: the boxes draw into the first
+  // matching element on the page, so a second copy would stay blank.
+  function onScreen(id) { return state.widgets.some(function (w) { return w.id === id && w.on; }); }
+  function carouselItems() {
+    return state.carousel.filter(function (id) { return WIDGETS[id] && id !== 'carousel' && !onScreen(id); });
+  }
+  function showCarouselItem(fade) {
+    var slide = document.querySelector('.carousel-slide');
+    var items = carouselItems();
+    if (!slide || !items.length) return;
+    var draw = function () {
+      var id = items[carouselIdx % items.length];
+      var w = state.widgets.filter(function (x) { return x.id === 'carousel'; })[0];
+      slide.className = 'carousel-slide w-' + id + ' ' + sizeClass(w);
+      slide.innerHTML = '';
+      builders[id](slide);
+      var dots = document.querySelector('.carousel-dots');
+      dots.innerHTML = '';
+      if (items.length > 1) items.forEach(function (_, i) { dots.appendChild(el('span', i === carouselIdx % items.length ? 'on' : '')); });
+      slide.style.opacity = 1;
+      carouselShownAt = Date.now();
+    };
+    if (!fade) { draw(); return; }
+    slide.style.opacity = 0;
+    setTimeout(draw, 350);
+  }
+  function tickCarousel() {
+    if (editMode || isOpen('slideshow') || document.querySelector('.sheet:not(.hidden)')) return;
+    // Hold still while someone is using a box inside it.
+    if (Date.now() - carouselTouched < 30000 || Date.now() - carouselShownAt < CAROUSEL_SEC * 1000) return;
+    if (carouselItems().length < 2) return;
+    carouselIdx++;
+    showCarouselItem(true);
+  }
+  function openCarouselPicker() {
+    var list = $('carousel-list');
+    list.innerHTML = '';
+    Object.keys(WIDGETS).forEach(function (id) {
+      if (id === 'carousel') return;
+      var taken = onScreen(id), on = state.carousel.indexOf(id) >= 0 && !taken;
+      var b = el('button', 'add-item' + (on ? ' picked' : ''));
+      b.disabled = taken;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.appendChild(el('span', 'add-icon', WIDGETS[id].icon));
+      var t = el('span', 'add-text');
+      t.appendChild(el('strong', null, WIDGETS[id].label));
+      t.appendChild(el('span', 'muted', taken ? 'Already on the home screen' : WIDGETS[id].desc));
+      b.appendChild(t);
+      b.appendChild(el('span', 'add-check', on ? '✓' : ''));
+      b.addEventListener('click', function () {
+        var i = state.carousel.indexOf(id);
+        if (i >= 0) state.carousel.splice(i, 1); else state.carousel.push(id);
+        save();
+        openCarouselPicker();
+      });
+      list.appendChild(b);
+    });
+    show($('carousel-dialog'));
+  }
+
 
   function sizeClass(w) {
     var area = w.w * w.h;
@@ -1116,7 +1199,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('photo-del-dialog');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('photo-del-dialog');
     if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -1234,6 +1317,7 @@
   on('qr-open', openQr);
   on('photos-manage', openPhotoManager);
   on('cal-range-close', function () { hide($('cal-range-dialog')); });
+  on('carousel-done', function () { hide($('carousel-dialog')); carouselIdx = 0; renderWidgets(); });
   on('photos-more', showMorePhotos);
   on('photos-close', function () { hide($('photos-dialog')); });
   on('photo-del-cancel', function () { hide($('photo-del-dialog')); });
@@ -1265,6 +1349,7 @@
   setInterval(checkIdle, 15000);
   setInterval(refreshCalendars, 15 * 60000);
   setInterval(checkPhoneCalendars, 5000);
+  setInterval(tickCarousel, 1000);
   setInterval(nextWidgetPhoto, 30000);
   // Drop finished events, roll over to the next day, and keep the countdown current.
   setInterval(function () { renderAgenda(); renderCountdown(); renderFact(); }, 5 * 60000);

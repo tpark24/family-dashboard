@@ -355,3 +355,18 @@ body.dark .icon-btn { background: var(--card); }
 .btn:disabled { opacity: 0.45; }
 .cal-range-list { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-gap: 12px; margin: 8px 0; }
 .cal-range-list .btn { margin: 0; padding: 22px 10px; font-size: 22px; }
+/* carousel */
+.w-carousel { position: relative; padding: 0; }
+.w-carousel.carousel-empty { padding: 20px 22px; justify-content: center; align-items: center; text-align: center; }
+.carousel-slide { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 20px 22px; transition: opacity .35s; }
+.carousel-slide.w-photos { padding: 0; }
+.carousel-change { position: absolute; top: 10px; right: 10px; z-index: 3; padding: 6px 12px; border: 0; border-radius: 14px;
+  background: var(--line); color: var(--ink); font-size: 15px; font-weight: 600; }
+.carousel-dots { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; pointer-events: none; z-index: 3; }
+.carousel-dots span { display: inline-block; width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: var(--line); }
+.carousel-dots span.on { background: var(--accent); }
+.add-item.picked { border-color: var(--accent); border-width: 4px; }
+.add-item:disabled { opacity: 0.45; }
+.add-check { margin-left: auto; font-size: 28px; font-weight: 700; color: var(--accent); min-width: 28px; }
+#carousel-list .add-item { padding: 8px 16px; margin-bottom: 8px; }
+#carousel-list .add-icon { font-size: 28px; }

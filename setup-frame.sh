@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# One-command setup for a Frameo frame that already has ADB on (written for Android 8.1 RK3326 and
-# Android 10 Allwinner A133 such as YunQiDeer).
+# One-command setup for a Frameo frame that already has ADB on (Android 6 to 10;
+# first used on a YunQiDeer YQ101009 / DPF102, Rockchip RK3126, Android 6.0.1).
 #
 #   ./setup-frame.sh                         install the dashboard and make it the home screen
 #   ./setup-frame.sh --photos ~/Pictures/Mom also copy a folder of photos onto the frame
@@ -47,6 +47,7 @@ echo "Found: $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb s
 if [ "$UNDO" = 1 ]; then
   say "Restoring the Frameo app"
   adb shell pm enable "$FRAMEO" || true
+  adb shell pm enable android.rockchip.update.service >/dev/null 2>&1 || true
   adb uninstall "$PKG" || true
   adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null
   echo "Done. Frameo is back."
@@ -79,12 +80,14 @@ for _ in 1 2 3; do
 done
 if [ "$ok" = 0 ]; then
   adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null
-  echo "On the frame: tap 'Family Dashboard', then 'Always'. Press Enter here when done."
-  read -r _
+  # Android 6 has no set-home-activity, so the choice is made on the frame.
+  echo "ON THE FRAME: tap 'Family Dashboard', then 'Always'."
 fi
 
 say "Turning off the stock Frameo app"
 adb shell pm disable-user --user 0 "$FRAMEO" || echo "(Frameo not found, skipping)"
+# The vendor updater could push firmware that undoes this setup.
+adb shell pm disable-user --user 0 android.rockchip.update.service >/dev/null 2>&1 || true
 
 say "Checking"
 adb shell cmd package resolve-activity -c android.intent.category.HOME -a android.intent.action.MAIN 2>/dev/null | grep -q "$PKG" \

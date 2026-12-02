@@ -39,6 +39,7 @@ On Windows, run the script from Git Bash or WSL.
 - **Weather:** add the Weather box, tap it, and search your city or ZIP (Open-Meteo, no account).
 - **Sports:** add the Sports box, tap it, and follow teams from the NFL, NBA, MLB, NHL, college football and college basketball. It shows today’s game (live score while it’s on) or the next game. Scores come from ESPN’s public feed (no account, but unofficial, so it may change).
 - **Recipes:** tap the serving-dish button at the top, scan the code with a phone on the same Wi-Fi, and paste a recipe link. The frame reads the recipe block most recipe sites include and shows the ingredients and steps until you tap Close. Tap a line to cross it off.
+- **Cookbook:** tap **Save to Cookbook** at the bottom of a recipe. The Cookbook box cycles through saved titles; tap it to search saved recipes (by name or ingredient) and open one full screen. Recipes are saved whole on the frame, so they still open if the site changes.
 - **Photos:** Settings → **See and delete photos**: tap photos to pick them, then **Delete images**.
   Settings → **Add photos from a phone** shows a QR code. Anyone on the same Wi-Fi
   scans it with their camera, picks photos, and they're shrunk and saved to the frame

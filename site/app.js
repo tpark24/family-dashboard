@@ -15,6 +15,7 @@
     countdown: { label: 'Countdown', desc: 'Days left until a date you pick', icon: '⏳', min: [1, 1], def: [2, 1] },
     weather: { label: 'Weather', desc: 'Today’s weather and the next few days', icon: '🌤️', min: [1, 1], def: [2, 2] },
     sports: { label: 'Sports', desc: 'Today’s game, live score or next game for your teams', icon: '🏆', min: [2, 1], def: [2, 2] },
+    cookbook: { label: 'Cookbook', desc: 'Recipes you saved, with search', icon: '📖', min: [2, 1], def: [2, 1] },
     carousel: { label: 'Carousel', desc: 'Takes turns showing boxes you pick', icon: '🎠', min: [2, 1], def: [2, 2] }
   };
   var COLS = 6, ROWS = 4; // the home screen grid
@@ -50,8 +51,10 @@
         { id: 'photos', on: false, x: 0, y: 0, w: 2, h: 2 }, { id: 'countdown', on: false, x: 0, y: 0, w: 2, h: 1 },
         { id: 'weather', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'sports', on: false, x: 0, y: 0, w: 2, h: 2 },
+        { id: 'cookbook', on: false, x: 0, y: 0, w: 2, h: 1 },
         { id: 'carousel', on: false, x: 0, y: 0, w: 2, h: 2 }
       ],
+      cookbook: [],
       sports: [],
       weather: { name: '', lat: null, lon: null, unit: /^America\//.test(zoneName()) ? 'F' : 'C' },
       carousel: [],
@@ -273,6 +276,12 @@
       box.addEventListener('click', openWeather);
       box.appendChild(el('div', 'wx-body'));
       renderWeather();
+    },
+    cookbook: function (box) {
+      box.addEventListener('click', openCookbook);
+      box.appendChild(el('h2', null, '📖 Cookbook'));
+      box.appendChild(el('div', 'cb-title'));
+      renderCookbookBox();
     },
     sports: function (box) {
       box.addEventListener('click', openSports);
@@ -1167,11 +1176,20 @@
       var rec = parseRecipe(html, url);
       if (!rec || !rec.ingredients.length) { toast('Couldn’t find a recipe on that page. Try the page with the full recipe.', 9000); return; }
       hide($('recipe-qr-dialog'));
-      try { localStorage.setItem('fd:recipe', JSON.stringify(rec)); } catch (e) { /* stays up until reload */ }
       showRecipe(rec);
     }).catch(function () { toast('Couldn’t open that page. Some sites block other devices; try another site.', 9000); });
   }
+  var shownRecipe = null;
+  function inCookbook(r) { return state.cookbook.some(function (x) { return x.url === r.url; }); }
+  function renderSaveBtn() {
+    var saved = inCookbook(shownRecipe), b = $('recipe-save');
+    b.textContent = saved ? '✓ Saved in Cookbook' : '📖 Save to Cookbook';
+    b.disabled = saved;
+  }
   function showRecipe(r) {
+    shownRecipe = r;
+    renderSaveBtn();
+    try { localStorage.setItem('fd:recipe', JSON.stringify(r)); } catch (e) { /* stays up until reload */ }
     $('recipe-title').textContent = r.name;
     $('recipe-meta').textContent = [r.time, r.serves ? 'Serves ' + r.serves.replace(/^serves\s*/i, '') : '', r.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]].filter(Boolean).join(' · ');
     var img = $('recipe-img');
@@ -1195,6 +1213,48 @@
     $('recipe-body').scrollTop = 0;
     $('toast').classList.add('hidden');
     show($('recipe-view'));
+  }
+
+  // ---------- cookbook: saved recipes (kept whole, so they open even if the site changes) ----------
+  var cbIdx = 0;
+  function renderCookbookBox() {
+    var t = document.querySelector('.cb-title');
+    if (!t) return;
+    var list = state.cookbook;
+    t.classList.toggle('muted', !list.length);
+    t.textContent = list.length ? list[cbIdx % list.length].name : 'Save recipes here from the 🍲 button.';
+  }
+  function openCookbook() {
+    $('cb-search').value = '';
+    renderCookbookList();
+    show($('cb-dialog'));
+  }
+  function renderCookbookList() {
+    var q = $('cb-search').value.trim().toLowerCase(), list = $('cb-list');
+    list.innerHTML = '';
+    var found = state.cookbook.filter(function (r) {
+      return !q || (r.name + ' ' + r.ingredients.join(' ')).toLowerCase().indexOf(q) >= 0;
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    $('cb-msg').textContent = !state.cookbook.length ? 'No saved recipes yet. Open a recipe with the 🍲 button and tap “Save to Cookbook”.' :
+      !found.length ? 'No recipes match “' + q + '”.' : found.length + ' recipe' + (found.length === 1 ? '' : 's');
+    found.forEach(function (r) {
+      var row = el('div', 'add-item cb-row');
+      var open = el('button', 'cb-open', r.name);
+      open.addEventListener('click', function () { $('cb-search').blur(); hide($('cb-dialog')); showRecipe(r); });
+      row.appendChild(open);
+      // Two taps to delete: the first asks, the second removes.
+      var del = el('button', 'btn ghost small', '✕');
+      del.setAttribute('aria-label', 'Remove ' + r.name);
+      del.addEventListener('click', function () {
+        if (!del.classList.contains('danger')) { del.classList.add('danger'); del.textContent = 'Remove?'; return; }
+        state.cookbook = state.cookbook.filter(function (x) { return x !== r; });
+        save();
+        renderCookbookBox();
+        renderCookbookList();
+      });
+      row.appendChild(del);
+      list.appendChild(row);
+    });
   }
 
   // ---------- fun fact & countdown ----------
@@ -1640,7 +1700,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view') || isOpen('cb-dialog');
     if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -1777,6 +1837,20 @@
   on('photos-delete', askDeletePhotos);
   on('qr-close', function () { hide($('qr-dialog')); });
   on('btn-recipe', openRecipeQr);
+  on('recipe-save', function () {
+    if (!shownRecipe || inCookbook(shownRecipe)) return;
+    state.cookbook.push(shownRecipe);
+    save();
+    renderSaveBtn();
+    renderCookbookBox();
+    toast('📖 Saved to your Cookbook.');
+  });
+  on('cb-close', function () { $('cb-search').blur(); hide($('cb-dialog')); });
+  $('cb-search').addEventListener('input', renderCookbookList);
+  // Keep the search box focused when a result is tapped: losing focus resizes the dialog under the
+  // finger, and the tap would miss.
+  $('cb-list').addEventListener('mousedown', function (e) { e.preventDefault(); });
+  setInterval(function () { cbIdx++; renderCookbookBox(); }, 8000);
   on('recipe-qr-close', function () { hide($('recipe-qr-dialog')); });
   on('recipe-close', function () {
     hide($('recipe-view'));

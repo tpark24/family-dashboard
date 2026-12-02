@@ -137,7 +137,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 19</p>
+        <p class="hint build">Build 20</p>
       </div>
     </div>
   </div>
@@ -254,6 +254,16 @@
   </div>
 
   <!-- Phone upload QR code -->
+  <div id="cb-dialog" class="sheet top hidden">
+    <div class="sheet-card small">
+      <h2>📖 Cookbook</h2>
+      <input type="text" id="cb-search" placeholder="Search by name or ingredient" autocomplete="off">
+      <p class="hint" id="cb-msg"></p>
+      <div id="cb-list"></div>
+      <div class="row-right"><button class="btn" id="cb-close">Done</button></div>
+    </div>
+  </div>
+
   <div id="recipe-qr-dialog" class="sheet hidden">
     <div class="sheet-card small qr-card">
       <h2>Show a recipe from your phone</h2>
@@ -290,6 +300,7 @@
           <ol id="recipe-steps" class="recipe-steps"></ol>
         </div>
       </div>
+      <div class="recipe-foot"><button class="btn" id="recipe-save">📖 Save to Cookbook</button></div>
     </div>
   </div>
 

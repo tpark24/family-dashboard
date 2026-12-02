@@ -16,12 +16,14 @@
   };
   var COLS = 6, ROWS = 4; // the home screen grid
   // Light and dark palettes per theme: [bg, card, ink, muted, line, accent]
+  // Light and dark palettes per theme: [bg, card, ink, muted, line, accent]
   var THEMES = {
-    cream: { name: 'Cream', light: ['#f6f1ea', '#fffdf9', '#2b2622', '#8a8079', '#e7ded3', '#e0684b'], dark: ['#1d1a17', '#2a2622', '#f3ece4', '#a59b92', '#3d3731', '#f08a6c'] },
-    sage: { name: 'Sage', light: ['#eef2ea', '#fbfdf8', '#24302a', '#7c8a80', '#dbe4d6', '#3f8f6b'], dark: ['#161c18', '#212a24', '#e8f0ea', '#97a69c', '#334038', '#6cc296'] },
-    ocean: { name: 'Ocean', light: ['#eaf1f7', '#fafcfe', '#1f2a36', '#74859a', '#d6e2ee', '#4a74c9'], dark: ['#131a22', '#1d2631', '#e6eef7', '#93a4b8', '#2f3c4b', '#7aa2ec'] },
-    blush: { name: 'Blush', light: ['#f8ecee', '#fffafb', '#33242a', '#937b84', '#efdbe0', '#e05d9a'], dark: ['#1e1619', '#2b2024', '#f6e9ee', '#ae97a0', '#433239', '#f088b8'] },
-    slate: { name: 'Slate', light: ['#eceef1', '#fbfbfc', '#22262b', '#7d848d', '#dcdfe4', '#5c6b7a'], dark: ['#15171a', '#202328', '#eceef1', '#9aa1aa', '#353a41', '#9fb0c2'] }
+    cream: { name: 'Cream', light: ['#efe4d2', '#fffaf1', '#2b2622', '#857867', '#e3d5bf', '#e0684b'], dark: ['#1d1a17', '#2a2622', '#f3ece4', '#a59b92', '#3d3731', '#f08a6c'] },
+    sage: { name: 'Sage', light: ['#d6e4cf', '#f4f9f1', '#22301f', '#6c7f68', '#c3d6ba', '#3f8f6b'], dark: ['#141c15', '#1f2a20', '#e6f0e4', '#93a68f', '#324133', '#6cc296'] },
+    ocean: { name: 'Ocean', light: ['#cfe0f0', '#f3f8fd', '#1b2836', '#66798f', '#bad0e6', '#3d6fc4'], dark: ['#111a24', '#1b2633', '#e4eef8', '#8ea2b8', '#2c3b4c', '#7aa2ec'] },
+    blush: { name: 'Blush', light: ['#f1d6dc', '#fff5f7', '#33212a', '#8f6f7b', '#e7c2cb', '#d9548f'], dark: ['#1e1519', '#2b1f25', '#f6e8ee', '#ad94a0', '#433039', '#f088b8'] },
+    slate: { name: 'Slate', light: ['#d5d9df', '#f7f8fa', '#1f242a', '#6c747e', '#c2c8d0', '#4f6274'], dark: ['#131518', '#1e2126', '#eceef1', '#9aa1aa', '#343940', '#9fb0c2'] },
+    night: { name: 'Night', light: ['#2a2f45', '#363c57', '#eef0fa', '#a9aecb', '#474e6e', '#f2b84b'], dark: ['#15182a', '#20243b', '#eef0fa', '#9aa0c2', '#33395a', '#f2b84b'] }
   };
   var FONTS = {
     classic: { body: '-apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif', head: '' },
@@ -45,8 +47,8 @@
         { id: 'photos', on: false, x: 0, y: 0, w: 2, h: 2 }, { id: 'countdown', on: false, x: 0, y: 0, w: 2, h: 1 }
       ],
       calendars: [], todos: [], notes: [], idleMin: 3, slideSec: 20, guided: false,
-      countdown: { label: 'Christmas', date: nextChristmas() },
-      theme: 'cream', accent: '', mode: 'light', nightFrom: 20, nightTo: 7, font: 'classic', zoom: 1
+      countdown: { label: 'Christmas', date: nextChristmas(), slides: false },
+      theme: 'cream', accent: '', mode: 'light', nightBy: 'sun', nightFrom: 20, nightTo: 7, font: 'classic', zoom: 1
     };
   }
 
@@ -161,6 +163,7 @@
   function isDark() {
     if (state.mode === 'dark') return true;
     if (state.mode !== 'auto') return false;
+    if (state.nightBy !== 'hours') return Sun.isNight(new Date());
     var h = new Date().getHours(), from = +state.nightFrom, to = +state.nightTo;
     return from > to ? (h >= from || h < to) : (h >= from && h < to);
   }
@@ -175,11 +178,11 @@
     ['--bg', '--card', '--ink', '--muted', '--line', '--accent'].forEach(function (v, i) { root.setProperty(v, p[i]); });
     if (state.accent) root.setProperty('--accent', state.accent);
     root.setProperty('--shadow', dark ? '0 2px 10px rgba(0,0,0,0.35)' : '0 2px 10px rgba(60,40,20,0.08)');
-    root.setProperty('--field', dark ? p[1] : '#ffffff');
+    root.setProperty('--field', dark || state.theme === 'night' ? p[1] : '#ffffff');
     var f = FONTS[state.font] || FONTS.classic;
     root.setProperty('--font', f.body);
     root.setProperty('--head-font', f.head || f.body);
-    document.body.classList.toggle('dark', dark);
+    document.body.classList.toggle('dark', dark || state.theme === 'night');
     document.body.style.zoom = state.zoom;
   }
 
@@ -243,6 +246,7 @@
       renderFact();
     },
     countdown: function (box) {
+      box.addEventListener('click', openCountdown);
       box.appendChild(el('div', 'cd-num', ''));
       box.appendChild(el('div', 'cd-label', ''));
       renderCountdown();
@@ -664,20 +668,36 @@
     var facts = window.FUN_FACTS || [];
     if (t && facts.length) t.textContent = facts[factIdx % facts.length];
   }
-  function renderCountdown() {
-    var num = document.querySelector('.cd-num');
-    if (!num) return;
+  function countdownText() {
     var parts = (state.countdown.date || '').split('-');
-    var label = document.querySelector('.cd-label');
-    if (parts.length !== 3) { num.textContent = '–'; label.textContent = 'Set a date in ⚙️ Settings'; return; }
+    if (parts.length !== 3) return null;
     var target = new Date(+parts[0], +parts[1] - 1, +parts[2]), now = new Date();
     var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     var days = Math.round((target - today) / 86400000);
     var what = state.countdown.label || 'the big day';
-    if (days > 0) { num.textContent = days; label.textContent = (days === 1 ? 'day' : 'days') + ' until ' + what; }
-    else if (days === 0) { num.textContent = '🎉'; label.textContent = 'Today is ' + what + '!'; }
-    else { num.textContent = -days; label.textContent = (days === -1 ? 'day' : 'days') + ' since ' + what; }
+    if (days > 0) return { num: days, label: (days === 1 ? 'day' : 'days') + ' until ' + what };
+    if (days === 0) return { num: '🎉', label: 'Today is ' + what + '!' };
+    return { num: -days, label: (days === -1 ? 'day' : 'days') + ' since ' + what };
   }
+  function renderCountdown() {
+    var num = document.querySelector('.cd-num');
+    if (!num) return;
+    var t = countdownText();
+    num.textContent = t ? t.num : '–';
+    document.querySelector('.cd-label').textContent = t ? t.label : 'Tap to pick a date';
+  }
+  function renderCdToggle() {
+    var b = $('cd-slides');
+    b.textContent = state.countdown.slides ? 'On' : 'Off';
+    b.classList.toggle('on', !!state.countdown.slides);
+  }
+  function openCountdown() {
+    $('cd-label').value = state.countdown.label;
+    $('cd-date').value = state.countdown.date;
+    renderCdToggle();
+    show($('cd-dialog'));
+  }
+
 
   // ---------- calendars ----------
   var calData = {}; // url -> ics text
@@ -830,18 +850,34 @@
     var themes = $('set-themes');
     themes.innerHTML = '';
     Object.keys(THEMES).forEach(function (k) {
-      var b = el('button', 'theme-chip' + (k === state.theme ? ' picked' : ''), THEMES[k].name);
-      b.style.background = THEMES[k].light[0];
-      b.style.color = THEMES[k].light[2];
-      b.style.borderBottomColor = THEMES[k].light[5];
-      b.addEventListener('click', function () { state.theme = k; state.accent = ''; lookChanged(); });
+      var t = THEMES[k].light;
+      // A tiny preview of the home screen in that theme.
+      var b = el('button', 'theme-tile' + (k === state.theme ? ' picked' : ''));
+      var prev = el('span', 'theme-prev');
+      prev.style.background = t[0];
+      [0, 1].forEach(function () { var c = el('span', 'theme-card'); c.style.background = t[1]; prev.appendChild(c); });
+      var dot = el('span', 'theme-dot');
+      dot.style.background = state.accent && k === state.theme ? state.accent : t[5];
+      prev.appendChild(dot);
+      b.appendChild(prev);
+      b.appendChild(el('span', 'theme-name', THEMES[k].name));
+      b.addEventListener('click', function () { state.theme = k; lookChanged(); });
       themes.appendChild(b);
     });
-    renderSwatches($('set-accents'), COLORS, state.accent, function (c) { state.accent = c; lookChanged(); });
+    var themeAccent = (THEMES[state.theme] || THEMES.cream).light[5];
+    var accents = $('set-accents');
+    renderSwatches(accents, [themeAccent].concat(COLORS.filter(function (c) { return c !== themeAccent; })),
+      state.accent || themeAccent, function (c) { state.accent = c === themeAccent ? '' : c; lookChanged(); });
     $('set-mode').value = state.mode;
-    $('set-night-row').style.display = state.mode === 'auto' ? '' : 'none';
+    $('set-nightby').value = state.nightBy;
+    $('set-nightby-row').classList.toggle('hidden', state.mode !== 'auto');
+    $('set-night-row').classList.toggle('hidden', !(state.mode === 'auto' && state.nightBy === 'hours'));
     $('set-night-from').value = String(state.nightFrom);
     $('set-night-to').value = String(state.nightTo);
+    var sun = Sun.today(new Date());
+    $('set-sun').textContent = state.mode === 'auto' && state.nightBy !== 'hours' && sun
+      ? 'Today the sun sets at ' + timeText(sun.sunset) + ' and rises at ' + timeText(sun.sunrise) + ' (from the frame’s time zone).'
+      : '';
     $('set-font').value = state.font;
     $('set-zoom').value = String(state.zoom);
   }
@@ -850,8 +886,6 @@
     $('set-name').value = state.name;
     $('set-idle').value = String(state.idleMin);
     $('set-slide').value = String(state.slideSec);
-    $('set-cd-label').value = state.countdown.label;
-    $('set-cd-date').value = state.countdown.date;
     resetArmed = false;
     $('reset').textContent = 'Reset the dashboard';
     renderCalendarSettings();
@@ -892,7 +926,18 @@
       img.src = photos[widgetPhotoIdx++ % photos.length];
     });
   }
+  var slideNo = 0;
   function nextSlide() {
+    var cd = state.countdown.slides && countdownText();
+    slideNo++;
+    // Every 4th slide is the countdown (or every slide when there are no photos).
+    var showCd = cd && (!photos.length || slideNo % 4 === 0);
+    $('slide-cd').classList.toggle('hidden', !showCd);
+    if (showCd) {
+      $('slide-cd-num').textContent = cd.num;
+      $('slide-cd-label').textContent = cd.label;
+      return;
+    }
     if (!photos.length) return;
     var img = $('slide-' + (front === 'a' ? 'b' : 'a'));
     img.onload = function () {
@@ -906,7 +951,8 @@
     if (isOpen('slideshow')) return;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     loadPhotos().then(function () {
-      if (photos.length) hide($('slide-empty')); else show($('slide-empty'));
+      if (photos.length || (state.countdown.slides && countdownText())) hide($('slide-empty')); else show($('slide-empty'));
+      slideNo = 0;
       show($('slideshow'));
       nextSlide();
       clearInterval(slideTimer);
@@ -919,7 +965,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog');
     if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -930,7 +976,7 @@
     { emoji: '✅', title: 'Your to-do list', text: 'Tap “Add something…”. A typing box opens at the top of the screen, above the keyboard. Type, then tap Add. Tap an item to check it off. Tap × to remove it.' },
     { emoji: '📝', title: 'Your notes', text: 'Tap “+ New note” to write one. It opens at the top of the screen so the keyboard never hides your words. Tap a note to read or change it, pick a color, or delete it.' },
     { emoji: '🖼️', title: 'Your photos', text: 'When nobody touches the screen for a few minutes, your photos fill the screen. Tap anywhere to come back. To add photos, anyone on your Wi-Fi can scan a code with their phone camera.', extra: 'photos' },
-    { emoji: '⚙️', title: 'Make it yours', text: 'Tap the tiles button at the top (or hold a finger on any box) to rearrange the home screen: drag a box to move it, tap a box for Wider/Taller buttons (or drag its ◢ corner) to resize, tap two boxes to swap them, tap + to add a photo box or a countdown. Tap ⚙️ for colors, fonts, text size and night mode.' },
+    { emoji: '⚙️', title: 'Make it yours', text: 'Tap the tiles button at the top (or hold a finger on any box) to rearrange the home screen: drag a box to move it, tap a box for Wider/Taller buttons (or drag its ◢ corner) to resize, tap two boxes to swap them, tap + to add a photo box or a countdown. Tap the gear button for colors, fonts, text size and night mode. Tap the countdown box to change its date.' },
     { emoji: '✋', title: 'If you get stuck', text: 'Hold two fingers still on the screen for 2 seconds to open the frame menu (Wi-Fi, reload). Settings → Reset the dashboard erases everything and shows this tour again.' }
   ];
   var guideStep = 0;
@@ -996,7 +1042,6 @@
   on('edit-done', exitEdit);
   on('edit-add', openAddList);
   on('add-close', function () { hide($('add-dialog')); });
-  on('arrange-open', enterEdit);
   document.addEventListener('pointermove', function (e) {
     if (drag) { moveDrag(e); return; }
     if (pressTimer && pressStart && Math.abs(e.clientX - pressStart.x) + Math.abs(e.clientY - pressStart.y) > 12) cancelPress();
@@ -1013,9 +1058,11 @@
   });
   $('set-idle').addEventListener('change', function () { state.idleMin = +this.value; save(); });
   $('set-slide').addEventListener('change', function () { state.slideSec = +this.value; save(); });
-  $('set-cd-label').addEventListener('input', function () { state.countdown.label = this.value.trim(); save(); renderCountdown(); });
-  $('set-cd-date').addEventListener('change', function () { state.countdown.date = this.value; save(); renderCountdown(); });
-  $('set-mode').addEventListener('change', function () { state.mode = this.value; lookChanged(); });
+  $('set-nightby').addEventListener('change', function () { state.nightBy = this.value; lookChanged(); });
+  $('cd-label').addEventListener('input', function () { state.countdown.label = this.value.trim(); save(); renderCountdown(); });
+  $('cd-date').addEventListener('change', function () { state.countdown.date = this.value; save(); renderCountdown(); });
+  on('cd-slides', function () { state.countdown.slides = !state.countdown.slides; save(); renderCdToggle(); });
+  on('cd-done', function () { hide($('cd-dialog')); });  $('set-mode').addEventListener('change', function () { state.mode = this.value; lookChanged(); });
   $('set-night-from').addEventListener('change', function () { state.nightFrom = +this.value; lookChanged(); });
   $('set-night-to').addEventListener('change', function () { state.nightTo = +this.value; lookChanged(); });
   $('set-font').addEventListener('change', function () { state.font = this.value; lookChanged(); });

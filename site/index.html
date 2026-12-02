@@ -14,11 +14,15 @@
     </div>
     <div id="top-time" class="top-time"></div>
     <div class="top-buttons">
-      <button class="icon-btn arrange" id="btn-edit" aria-label="Arrange the home screen">
+      <button class="icon-btn svg" id="btn-edit" aria-label="Arrange the home screen">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="9" height="12" rx="2.5"/><rect x="13" y="2" width="9" height="7" rx="2.5"/><rect x="13" y="11" width="9" height="11" rx="2.5"/><rect x="2" y="16" width="9" height="6" rx="2.5"/></svg>
       </button>
-      <button class="icon-btn" id="btn-photos" aria-label="Show photos">&#128444;&#65039;</button>
-      <button class="icon-btn" id="btn-settings" aria-label="Settings">&#9881;&#65039;</button>
+      <button class="icon-btn svg" id="btn-photos" aria-label="Show photos">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/><circle cx="8" cy="8" r="2"/></svg>
+      </button>
+      <button class="icon-btn svg" id="btn-settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54a7.4 7.4 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58a6.8 6.8 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7.4 7.4 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>
+      </button>
     </div>
   </header>
 
@@ -39,8 +43,9 @@
   <div id="slideshow" class="slideshow hidden">
     <img id="slide-a" class="slide" alt="">
     <img id="slide-b" class="slide" alt="">
+    <div class="slide-cd hidden" id="slide-cd"><div class="slide-cd-num" id="slide-cd-num"></div><div class="slide-cd-label" id="slide-cd-label"></div></div>
     <div class="slide-clock" id="slide-clock"></div>
-    <div class="slide-empty hidden" id="slide-empty">No photos yet. Open ⚙️ Settings → <b>Add photos from a phone</b> to send some.<br><br>Tap anywhere to go back.</div>
+    <div class="slide-empty hidden" id="slide-empty">No photos yet. Open Settings (the gear button) → <b>Add photos from a phone</b> to send some.<br><br>Tap anywhere to go back.</div>
   </div>
 
   <!-- Settings -->
@@ -56,19 +61,11 @@
           <input id="set-name" type="text" placeholder="e.g. Mom" autocomplete="off">
         </section>
         <section>
-          <h3>Home screen</h3>
-          <p class="hint">Move, resize, add or remove boxes right on the home screen. You can also hold a finger on any box.</p>
-          <button class="btn" id="arrange-open">Arrange the home screen</button>
-        </section>
-        <section>
-          <h3>Countdown</h3>
-          <label class="row">Counting down to <input id="set-cd-label" type="text" class="inline" placeholder="Christmas" autocomplete="off"></label>
-          <label class="row">Date <input id="set-cd-date" type="date" class="inline"></label>
-        </section>
-        <section>
           <h3>Look and feel</h3>
-          <div class="row">Color theme <div class="colors" id="set-themes"></div></div>
-          <div class="row">Accent color <div class="colors" id="set-accents"></div></div>
+          <div class="look-label">Color theme <span class="hint">changes the background and boxes</span></div>
+          <div class="theme-grid" id="set-themes"></div>
+          <div class="look-label">Highlight color <span class="hint">buttons, numbers and checkmarks</span></div>
+          <div class="colors" id="set-accents"></div>
           <label class="row">Light or dark
             <select id="set-mode">
               <option value="light">Always light</option>
@@ -76,9 +73,16 @@
               <option value="auto">Dark at night</option>
             </select>
           </label>
+          <label class="row" id="set-nightby-row">Night starts
+            <select id="set-nightby">
+              <option value="sun">At sunset</option>
+              <option value="hours">At a set time</option>
+            </select>
+          </label>
           <div class="row" id="set-night-row">Night is from
             <span><select id="set-night-from" class="short"></select> to <select id="set-night-to" class="short"></select></span>
           </div>
+          <p class="hint" id="set-sun"></p>
           <label class="row">Font
             <select id="set-font">
               <option value="classic">Classic</option>
@@ -132,7 +136,6 @@
     </div>
   </div>
 
-  <!-- Connect calendar dialog -->
   <!-- Boxes that can be added to the home screen (edit mode) -->
   <div id="add-dialog" class="sheet hidden">
     <div class="sheet-card small">
@@ -142,6 +145,7 @@
     </div>
   </div>
 
+  <!-- Connect calendar dialog -->
   <div id="cal-dialog" class="sheet hidden">
     <div class="sheet-card small">
       <h2>Connect a calendar</h2>
@@ -178,6 +182,17 @@
         <button class="btn ghost" id="note-delete">Delete</button>
         <button class="btn" id="note-done">Done</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Countdown settings: opened by tapping the countdown box -->
+  <div id="cd-dialog" class="sheet hidden">
+    <div class="sheet-card small">
+      <h2>Countdown</h2>
+      <label>Counting down to<input id="cd-label" type="text" placeholder="Christmas" autocomplete="off"></label>
+      <label>Date<input id="cd-date" type="date"></label>
+      <div class="row">Also show it in the photo slideshow <button class="toggle" id="cd-slides">Off</button></div>
+      <div class="row-right"><button class="btn" id="cd-done">Done</button></div>
     </div>
   </div>
 
@@ -226,6 +241,7 @@
   </div>
 
   <script src="ics.js"></script>
+  <script src="sun.js"></script>
   <script src="facts.js"></script>
   <script src="qrcode.js"></script>
   <script src="app.js"></script>

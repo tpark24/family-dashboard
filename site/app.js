@@ -404,12 +404,30 @@
   function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
   // One game from either the scoreboard or a schedule, seen from team t's side. Score is a string on
   // the scoreboard and an object in schedules.
+  function logoOf(team) { return (team && (team.logo || (team.logos && team.logos[0] && team.logos[0].href))) || ''; }
+  // ESPN's image server resizes logos and also answers over plain http, which the frame's old
+  // Android needs; anything else goes through the kiosk.
+  function logoSrc(url) {
+    var m = /^https?:\/\/a\.espncdn\.com(\/i\/[^?#]+)/.exec(url);
+    if (m) return (IN_KIOSK ? 'http' : 'https') + '://a.espncdn.com/combiner/i?img=' + m[1] + '&w=80&h=80';
+    return IN_KIOSK ? '/__img?u=' + encodeURIComponent(url) : url;
+  }
+  function teamIcon(t) {
+    if (!t.logo) return el('span', 'sp-icon', LEAGUES[t.lg][2]);
+    var img = el('img', 'sp-icon sp-logo');
+    img.alt = '';
+    img.onerror = function () { img.parentNode.replaceChild(el('span', 'sp-icon', LEAGUES[t.lg][2]), img); };
+    img.src = logoSrc(t.logo);
+    return img;
+  }
   function gameFor(ev, t) {
     var c = ev.competitions && ev.competitions[0];
     if (!c || !c.competitors) return null;
     var me = null, them = null;
     c.competitors.forEach(function (x) { if (x.team && String(x.team.id) === t.id) me = x; else them = x; });
     if (!me || !them) return null;
+    // Teams followed before logos were shown pick theirs up from their games.
+    if (!t.logo && logoOf(me.team)) { t.logo = logoOf(me.team); save(); }
     var st = (ev.status || c.status || {}).type || {};
     var score = function (x) { var v = x.score; return v == null ? '' : typeof v === 'object' ? (v.displayValue || '') : String(v); };
     var tv = (c.broadcasts || []).map(function (b) { return (b.names || [b.media && b.media.shortName]).join('/'); }).filter(Boolean)[0] ||
@@ -471,7 +489,7 @@
     rows.sort(function (a, b) { return a.rank - b.rank || (a.g && b.g ? a.g.at - b.g.at : 0); });
     rows.forEach(function (r) {
       var row = el('div', 'sp-row'), g = r.g, line;
-      row.appendChild(el('span', 'sp-icon', LEAGUES[r.t.lg][2]));
+      row.appendChild(teamIcon(r.t));
       var text = el('div', 'sp-text');
       text.appendChild(el('div', 'sp-team', r.t.name));
       if (!g) line = el('div', 'sp-game muted', spNext[r.t.lg + r.t.id] ? 'No games scheduled' : 'Getting games…');
@@ -514,7 +532,7 @@
     $('sp-msg').textContent = state.sports.length ? 'Tap ✕ to stop following a team.' : 'You’re not following any teams yet.';
     state.sports.forEach(function (t, i) {
       var b = el('div', 'add-item sp-picked');
-      b.appendChild(el('span', 'sp-icon', LEAGUES[t.lg][2]));
+      b.appendChild(teamIcon(t));
       b.appendChild(el('span', 'grow', t.name + ' · ' + LEAGUES[t.lg][1]));
       var x = el('button', 'btn ghost', '✕');
       x.addEventListener('click', function () { state.sports.splice(i, 1); save(); renderSports(); openSports(); });
@@ -550,7 +568,7 @@
           var b = el('button', 'add-item' + (have ? ' picked' : ''), t.displayName);
           b.disabled = have;
           b.addEventListener('click', function () {
-            state.sports.push({ lg: lg, id: String(t.id), name: t.shortDisplayName || t.displayName });
+            state.sports.push({ lg: lg, id: String(t.id), name: t.shortDisplayName || t.displayName, logo: logoOf(t) });
             save();
             openSports();
             renderSports();

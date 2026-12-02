@@ -537,7 +537,8 @@ public class MainActivity extends Activity {
   /** Fetches a calendar feed or a recipe page for the dashboard, which can't read other sites itself. */
   private WebResourceResponse fetchRemote(String target, String mime) {
     Map<String, String> headers = new HashMap<>();
-    headers.put("Cache-Control", "no-cache");
+    // Logos and recipe photos don't change; let the WebView keep them for a day.
+    headers.put("Cache-Control", mime.startsWith("image/") ? "max-age=86400" : "no-cache");
     if (target != null && target.startsWith("webcal://")) target = "https://" + target.substring(9);
     if (target == null || !(target.startsWith("https://") || target.startsWith("http://"))) {
       return new WebResourceResponse("text/plain", "utf-8", 400, "Bad Request", headers, null);

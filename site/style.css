@@ -403,7 +403,8 @@ body.dark .icon-btn { background: var(--card); }
 /* sports */
 .sp-body { flex: 1; min-height: 0; overflow: hidden; }
 .sp-row { display: flex; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
-.sp-icon { font-size: 26px; margin-right: 12px; flex: none; }
+.sp-icon { width: 36px; font-size: 26px; text-align: center; margin-right: 12px; flex: none; }
+.sp-logo { width: 36px; height: 36px; object-fit: contain; }
 .sp-text { min-width: 0; }
 .sp-team { font-weight: 700; font-size: 19px; }
 .sp-game { font-size: 16px; }

@@ -14,6 +14,7 @@
     fact: { label: 'Fun fact', desc: 'Something new to learn every day', icon: '💡', min: [2, 1], def: [2, 1] },
     countdown: { label: 'Countdown', desc: 'Days left until a date you pick', icon: '⏳', min: [1, 1], def: [2, 1] },
     weather: { label: 'Weather', desc: 'Today’s weather and the next few days', icon: '🌤️', min: [1, 1], def: [2, 2] },
+    sports: { label: 'My teams', desc: 'Today’s game, live score or next game for your teams', icon: '🏆', min: [2, 1], def: [2, 2] },
     carousel: { label: 'Carousel', desc: 'Takes turns showing boxes you pick', icon: '🎠', min: [2, 1], def: [2, 2] }
   };
   var COLS = 6, ROWS = 4; // the home screen grid
@@ -48,8 +49,10 @@
         { id: 'notes', on: true, x: 4, y: 0, w: 2, h: 3 }, { id: 'fact', on: true, x: 4, y: 3, w: 2, h: 1 },
         { id: 'photos', on: false, x: 0, y: 0, w: 2, h: 2 }, { id: 'countdown', on: false, x: 0, y: 0, w: 2, h: 1 },
         { id: 'weather', on: false, x: 0, y: 0, w: 2, h: 2 },
+        { id: 'sports', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'carousel', on: false, x: 0, y: 0, w: 2, h: 2 }
       ],
+      sports: [],
       weather: { name: '', lat: null, lon: null, unit: /^America\//.test(zoneName()) ? 'F' : 'C' },
       carousel: [],
       calendars: [], calRange: 14, todos: [], notes: [], idleMin: 3, slideSec: 20, guided: false,
@@ -269,6 +272,12 @@
       box.appendChild(el('div', 'wx-body'));
       renderWeather();
     },
+    sports: function (box) {
+      box.addEventListener('click', openSports);
+      box.appendChild(el('h2', null, '🏆 My teams'));
+      box.appendChild(el('div', 'sp-body'));
+      renderSports();
+    },
     carousel: function (box) {
       var items = carouselItems();
       if (!items.length) {
@@ -372,11 +381,169 @@
               hide($('wx-dialog'));
               renderWeather();
               refreshWeather();
+  refreshSports();
             });
             $('wx-results').appendChild(b);
           });
         }).catch(function () { $('wx-msg').textContent = 'Couldn’t search. Check that the frame is on Wi-Fi.'; });
     });
+  }
+
+  // ---------- sports (ESPN's public score feed: no account, unofficial, so fail quietly) ----------
+  // [feed path, name, icon, scoreboard filter (college boards only list ranked games without it)]
+  var LEAGUES = {
+    nfl: ['football/nfl', 'NFL', '🏈', ''], cfb: ['football/college-football', 'College football', '🏈', '&groups=80'],
+    nba: ['basketball/nba', 'NBA', '🏀', ''], cbb: ['basketball/mens-college-basketball', 'College basketball', '🏀', '&groups=50'],
+    mlb: ['baseball/mlb', 'MLB', '⚾', ''], nhl: ['hockey/nhl', 'NHL', '🏒', '']
+  };
+  // Same certificate problem as the weather: the frame's old Android doesn't trust ESPN's https.
+  var ESPN = (IN_KIOSK ? 'http://' : 'https://') + 'site.api.espn.com/apis/site/v2/sports/';
+  var spGames = {}, spNext = {}, spBoards = {}, spTimer = 0;
+  function getJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+  function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+  // One game from either the scoreboard or a schedule, seen from team t's side. Score is a string on
+  // the scoreboard and an object in schedules.
+  function gameFor(ev, t) {
+    var c = ev.competitions && ev.competitions[0];
+    if (!c || !c.competitors) return null;
+    var me = null, them = null;
+    c.competitors.forEach(function (x) { if (x.team && String(x.team.id) === t.id) me = x; else them = x; });
+    if (!me || !them) return null;
+    var st = (ev.status || c.status || {}).type || {};
+    var score = function (x) { var v = x.score; return v == null ? '' : typeof v === 'object' ? (v.displayValue || '') : String(v); };
+    var tv = (c.broadcasts || []).map(function (b) { return (b.names || [b.media && b.media.shortName]).join('/'); }).filter(Boolean)[0] ||
+      ((c.geoBroadcasts || [])[0] && c.geoBroadcasts[0].media && c.geoBroadcasts[0].media.shortName) || '';
+    return { at: new Date(ev.date), state: st.state || 'pre', detail: st.shortDetail || '',
+      home: me.homeAway === 'home', opp: (them.team && (them.team.abbreviation || them.team.shortDisplayName)) || '?',
+      mine: score(me), theirs: score(them), tv: tv };
+  }
+  function refreshSports() {
+    clearTimeout(spTimer);
+    var teams = state.sports, now = new Date(), leagues = {};
+    if (!teams.length) return;
+    teams.forEach(function (t) { leagues[t.lg] = 1; });
+    var jobs = Object.keys(leagues).map(function (lg) {
+      var L = LEAGUES[lg];
+      return getJson(ESPN + L[0] + '/scoreboard?limit=400' + L[3]).then(function (d) { spBoards[lg] = d.events || []; }).catch(function () { /* keep the last board */ });
+    });
+    teams.forEach(function (t) {
+      var k = t.lg + t.id, n = spNext[k];
+      if (n && Date.now() - n.got < 6 * 3600000 && (!n.game || n.game.at > now)) return;
+      jobs.push(getJson(ESPN + LEAGUES[t.lg][0] + '/teams/' + t.id + '/schedule').then(function (d) {
+        var next = null;
+        (d.events || []).forEach(function (ev) {
+          var g = gameFor(ev, t);
+          if (g && g.state === 'pre' && g.at > now && (!next || g.at < next.at)) next = g;
+        });
+        spNext[k] = { got: Date.now(), game: next };
+      }).catch(function () { /* show what we have */ }));
+    });
+    Promise.all(jobs).then(function () {
+      var live = false;
+      teams.forEach(function (t) {
+        var today = null;
+        (spBoards[t.lg] || []).forEach(function (ev) {
+          var g = gameFor(ev, t);
+          if (g && (sameDay(g.at, new Date()) || g.state === 'in')) today = g;
+        });
+        spGames[t.lg + t.id] = today;
+        if (today && today.state === 'in') live = true;
+      });
+      renderSports();
+      // Live games refresh every minute, otherwise every 15.
+      spTimer = setTimeout(refreshSports, (live ? 1 : 15) * 60000);
+    });
+  }
+  function gameTime(g) {
+    var t = g.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return sameDay(g.at, new Date()) ? 'Today ' + t : g.at.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + t;
+  }
+  function renderSports() {
+    var body = document.querySelector('.sp-body');
+    if (!body) return;
+    body.innerHTML = '';
+    if (!state.sports.length) { body.appendChild(el('p', 'muted', 'Tap to pick your teams.')); return; }
+    var rows = state.sports.map(function (t) {
+      var today = spGames[t.lg + t.id], next = spNext[t.lg + t.id];
+      return { t: t, g: today || (next && next.game), today: !!today, rank: today ? (today.state === 'in' ? 0 : 1) : next && next.game ? 2 : 3 };
+    });
+    rows.sort(function (a, b) { return a.rank - b.rank || (a.g && b.g ? a.g.at - b.g.at : 0); });
+    rows.forEach(function (r) {
+      var row = el('div', 'sp-row'), g = r.g, line;
+      row.appendChild(el('span', 'sp-icon', LEAGUES[r.t.lg][2]));
+      var text = el('div', 'sp-text');
+      text.appendChild(el('div', 'sp-team', r.t.name));
+      if (!g) line = el('div', 'sp-game muted', spNext[r.t.lg + r.t.id] ? 'No games scheduled' : 'Getting games…');
+      else if (g.state === 'pre') line = el('div', 'sp-game', (g.home ? 'vs ' : '@ ') + g.opp + ' · ' + gameTime(g) + (g.tv ? ' · ' + g.tv : ''));
+      else {
+        var won = +g.mine > +g.theirs, lost = +g.mine < +g.theirs;
+        line = el('div', 'sp-game');
+        if (g.state === 'in') line.appendChild(el('span', 'sp-live', 'LIVE'));
+        else if (won || lost) line.appendChild(el('span', won ? 'sp-win' : 'sp-loss', won ? 'W' : 'L'));
+        line.appendChild(document.createTextNode(g.mine + '–' + g.theirs + ' ' + (g.home ? 'vs ' : '@ ') + g.opp + ' · ' + g.detail));
+      }
+      text.appendChild(line);
+      row.appendChild(text);
+      body.appendChild(row);
+    });
+  }
+  function openSports() {
+    var list = $('sp-list');
+    list.innerHTML = '';
+    $('sp-msg').textContent = state.sports.length ? 'Tap ✕ to stop following a team.' : 'You’re not following any teams yet.';
+    state.sports.forEach(function (t, i) {
+      var b = el('div', 'add-item sp-picked');
+      b.appendChild(el('span', 'sp-icon', LEAGUES[t.lg][2]));
+      b.appendChild(el('span', 'grow', t.name + ' · ' + LEAGUES[t.lg][1]));
+      var x = el('button', 'btn ghost', '✕');
+      x.addEventListener('click', function () { state.sports.splice(i, 1); save(); renderSports(); openSports(); });
+      b.appendChild(x);
+      list.appendChild(b);
+    });
+    show($('sp-dialog'));
+  }
+  function pickLeague() {
+    var list = $('sp-list');
+    list.innerHTML = '';
+    $('sp-msg').textContent = 'Which league?';
+    Object.keys(LEAGUES).forEach(function (lg) {
+      var b = el('button', 'add-item', LEAGUES[lg][2] + '  ' + LEAGUES[lg][1]);
+      b.addEventListener('click', function () { pickTeam(lg); });
+      list.appendChild(b);
+    });
+  }
+  function pickTeam(lg) {
+    var list = $('sp-list'), L = LEAGUES[lg];
+    list.innerHTML = '';
+    $('sp-msg').textContent = 'Getting the ' + L[1] + ' teams…';
+    getJson(ESPN + L[0] + '/teams?limit=1000').then(function (d) {
+      var teams = (((d.sports || [])[0] || {}).leagues || [{}])[0].teams || [];
+      teams = teams.map(function (x) { return x.team; }).filter(function (t) { return t && t.id && t.displayName; });
+      teams.sort(function (a, b) { return a.displayName.localeCompare(b.displayName); });
+      var showTeams = function (match) {
+        list.innerHTML = '';
+        var found = teams.filter(function (t) { return !match || (t.displayName + ' ' + (t.abbreviation || '')).toLowerCase().indexOf(match) >= 0; });
+        $('sp-msg').textContent = found.length ? 'Tap a team to follow it.' : 'No teams match “' + match + '”. Try a shorter name.';
+        found.slice(0, 60).forEach(function (t) {
+          var have = state.sports.some(function (x) { return x.lg === lg && x.id === String(t.id); });
+          var b = el('button', 'add-item' + (have ? ' picked' : ''), t.displayName);
+          b.disabled = have;
+          b.addEventListener('click', function () {
+            state.sports.push({ lg: lg, id: String(t.id), name: t.shortDisplayName || t.displayName });
+            save();
+            openSports();
+            renderSports();
+            refreshSports();
+          });
+          list.appendChild(b);
+        });
+      };
+      // College leagues have hundreds of teams, so search those by name.
+      if (teams.length > 60) {
+        hide($('sp-dialog'));
+        openTyper('Search ' + L[1] + ' teams', 'Search', function (text) { show($('sp-dialog')); showTeams(text.trim().toLowerCase()); });
+      } else showTeams('');
+    }).catch(function () { $('sp-msg').textContent = 'Couldn’t get the teams. Check that the frame is on Wi-Fi.'; });
   }
 
   // ---------- carousel: one box that takes turns showing other boxes ----------
@@ -1296,7 +1463,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('photo-del-dialog');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog');
     if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -1422,6 +1589,8 @@
     refreshWeather();
   });
   on('wx-close', function () { hide($('wx-dialog')); });
+  on('sp-add', pickLeague);
+  on('sp-close', function () { hide($('sp-dialog')); });
   on('cal-range-close', function () { hide($('cal-range-dialog')); });
   on('carousel-done', function () { hide($('carousel-dialog')); carouselIdx = 0; renderWidgets(); });
   on('photos-more', showMorePhotos);

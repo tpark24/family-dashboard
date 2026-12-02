@@ -272,9 +272,14 @@
         }
       }
     }
+    if (editMode) {
+      var ghost = el('div', 'edit-ghost hidden');
+      ghost.id = 'edit-ghost';
+      root.appendChild(ghost);
+    }
     var on = state.widgets.filter(function (w) { return w.on; });
     on.forEach(function (w) {
-      var box = el('section', 'widget w-' + w.id + ' ' + sizeClass(w));
+      var box = el('section', 'widget w-' + w.id + ' ' + sizeClass(w) + (editMode && selected === w ? ' selected' : ''));
       box.setAttribute('data-id', w.id);
       place(box, w);
       root.appendChild(box);
@@ -301,6 +306,7 @@
   }
   function exitEdit() {
     editMode = false;
+    selected = null;
     drag = null;
     document.body.classList.remove('editing');
     renderWidgets();
@@ -314,7 +320,7 @@
       b.addEventListener('click', function () { addWidget(w); });
       tray.appendChild(b);
     });
-    $('edit-msg').textContent = 'Drag a box to move it, or onto another box to swap. Drag ◢ to resize.';
+    $('edit-msg').textContent = 'Drag a box to move it. Tap two boxes to swap them. Drag ◢ to resize.';
   }
   function addWidget(w) {
     var placed = state.widgets.filter(function (x) { return x.on; }).map(rectOf);
@@ -362,6 +368,28 @@
       return w.on && w !== except && c.x >= w.x && c.x < w.x + w.w && c.y >= w.y && c.y < w.y + w.h;
     })[0];
   }
+  // Box w trades places with box t: sizes swap too when both still fit their minimum size,
+  // otherwise w keeps its size at t's spot and the others make room.
+  function swapResult(w, t) {
+    var f = rectOf(w), min = WIDGETS[w.id].min, tMin = WIDGETS[t.id].min;
+    if (t.w >= min[0] && t.h >= min[1] && f.w >= tMin[0] && f.h >= tMin[1]) {
+      var result = {};
+      state.widgets.forEach(function (o) { if (o.on) result[o.id] = rectOf(o); });
+      result[w.id] = rectOf(t);
+      result[t.id] = f;
+      return result;
+    }
+    return arrange(w, { x: Math.min(t.x, COLS - f.w), y: Math.min(t.y, ROWS - f.h), w: f.w, h: f.h }, f);
+  }
+  function commit(result) {
+    state.widgets.forEach(function (w) {
+      var r = result[w.id];
+      if (r && w.on) { w.x = r.x; w.y = r.y; w.w = r.w; w.h = r.h; }
+    });
+    save();
+  }
+  var selected = null; // tap a box, then another, to swap without dragging
+
   function startDrag(e, box, w, mode) {
     if (e.target.classList.contains('edit-del')) return;
     var cells = measureCells(), c = nearestCell(cells, e.clientX, e.clientY);
@@ -370,7 +398,7 @@
     box.setPointerCapture(e.pointerId);
     drag = {
       box: box, w: w, mode: mode, cells: cells, from: rectOf(w), grab: { x: c.x - w.x, y: c.y - w.y },
-      sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, key: '', result: null, frame: 0
+      sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, key: '', result: null, frame: 0, target: null
     };
     box.classList.add('dragging');
   }
@@ -393,17 +421,7 @@
     if (drag.mode === 'move') {
       target = widgetAtCell(c, w);
       if (target) {
-        // Dropped on another box: trade places (and sizes) when both still fit their minimum size,
-        // otherwise keep this box's size at the target's spot and let the others make room.
-        var tMin = WIDGETS[target.id].min;
-        if (target.w >= min[0] && target.h >= min[1] && f.w >= tMin[0] && f.h >= tMin[1]) {
-          result = {};
-          state.widgets.forEach(function (o) { if (o.on) result[o.id] = rectOf(o); });
-          result[w.id] = rectOf(target);
-          result[target.id] = f;
-        } else {
-          result = arrange(w, { x: Math.min(target.x, COLS - f.w), y: Math.min(target.y, ROWS - f.h), w: f.w, h: f.h }, f);
-        }
+        result = swapResult(w, target);
       } else {
         result = arrange(w, { x: Math.min(Math.max(0, c.x - drag.grab.x), COLS - f.w), y: Math.min(Math.max(0, c.y - drag.grab.y), ROWS - f.h), w: f.w, h: f.h }, f);
       }
@@ -413,27 +431,39 @@
       r.h = Math.min(r.h, ROWS - f.y);
       result = arrange(w, r, f);
     }
-    drag.box.classList.toggle('invalid', !result);
-    Array.prototype.forEach.call($('widgets').querySelectorAll('.widget[data-id]'), function (b) {
-      var id = b.getAttribute('data-id');
-      b.classList.toggle('swap-target', !!target && id === target.id);
-      if (result && b !== drag.box && result[id]) place(b, result[id]);
-    });
-    if (!result) return;
+    // Only a light outline moves while dragging; the boxes themselves rearrange once, on release.
+    // The frame's chip can't re-lay out the whole screen on every finger move.
+    if (drag.target !== target) {
+      if (drag.targetBox) drag.targetBox.classList.remove('swap-target');
+      drag.targetBox = target ? $('widgets').querySelector('.widget[data-id="' + target.id + '"]') : null;
+      if (drag.targetBox) drag.targetBox.classList.add('swap-target');
+      drag.target = target;
+    }
+    var ghost = $('edit-ghost');
     drag.result = result;
-    if (drag.mode === 'resize') place(drag.box, result[w.id]);
+    if (!result) { ghost.className = 'edit-ghost invalid'; return; }
+    ghost.className = 'edit-ghost';
+    place(ghost, result[w.id]);
   }
-  function endDrag() {
+  function endDrag(e) {
     if (!drag) return;
-    var result = drag.result;
-    cancelAnimationFrame(drag.frame);
+    var d = drag;
+    cancelAnimationFrame(d.frame);
     drag = null;
-    if (result) {
-      state.widgets.forEach(function (w) {
-        var r = result[w.id];
-        if (r && w.on) { w.x = r.x; w.y = r.y; w.w = r.w; w.h = r.h; }
-      });
-      save();
+    var moved = Math.abs(d.px - d.sx) + Math.abs(d.py - d.sy) > 12;
+    if (!moved && d.mode === 'move') { tapBox(d.w); return; }
+    if (d.result) commit(d.result);
+    selected = null;
+    renderWidgets();
+  }
+  function tapBox(w) {
+    if (selected && selected !== w) {
+      var result = swapResult(selected, w);
+      selected = null;
+      if (result) commit(result);
+      else $('edit-msg').textContent = 'Those two can’t swap. Make one smaller first.';
+    } else {
+      selected = selected === w ? null : w;
     }
     renderWidgets();
   }
@@ -861,7 +891,7 @@
     { emoji: '✅', title: 'Your to-do list', text: 'Tap “Add something…”. A typing box opens at the top of the screen, above the keyboard. Type, then tap Add. Tap an item to check it off. Tap × to remove it.' },
     { emoji: '📝', title: 'Your notes', text: 'Tap “+ New note” to write one. It opens at the top of the screen so the keyboard never hides your words. Tap a note to read or change it, pick a color, or delete it.' },
     { emoji: '🖼️', title: 'Your photos', text: 'When nobody touches the screen for a few minutes, your photos fill the screen. Tap anywhere to come back. To add photos, anyone on your Wi-Fi can scan a code with their phone camera.', extra: 'photos' },
-    { emoji: '⚙️', title: 'Make it yours', text: 'Tap the tiles button at the top (or hold a finger on any box) to rearrange the home screen: drag a box to move it, drop it on another box to swap, drag the ◢ corner to resize, or add a photo box or a countdown. Tap ⚙️ for colors, fonts, text size and night mode.' },
+    { emoji: '⚙️', title: 'Make it yours', text: 'Tap the tiles button at the top (or hold a finger on any box) to rearrange the home screen: drag a box to move it, tap two boxes to swap them, drag the ◢ corner to resize, or add a photo box or a countdown. Tap ⚙️ for colors, fonts, text size and night mode.' },
     { emoji: '✋', title: 'If you get stuck', text: 'Hold two fingers still on the screen for 2 seconds to open the frame menu (Wi-Fi, reload). Settings → Reset the dashboard erases everything and shows this tour again.' }
   ];
   var guideStep = 0;

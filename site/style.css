@@ -117,14 +117,15 @@ body.editing .edit-bar { display: flex; }
 .widget.empty { align-items: center; justify-content: center; color: var(--muted); }
 
 /* edit mode */
-.cell { border: 2px dashed var(--line); border-radius: 16px; }
-body.editing .widget {
-  position: relative; touch-action: none; border: 3px dashed var(--accent);
-  align-items: center; justify-content: center;
-}
-body.editing .widget.dragging { border-style: solid; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); z-index: 5; }
-body.editing .widget.invalid { border-color: var(--danger); }
-body.editing .widget.swap-target { background: var(--line); border-style: solid; }
+.cell { background: var(--line); opacity: 0.5; border-radius: 16px; }
+/* Edit mode is kept plain (no shadows, dashes or animation) because the frame paints slowly. */
+body.editing .widget { position: relative; touch-action: none; border: 3px solid var(--accent); box-shadow: none; align-items: center; justify-content: center; }
+body.editing .widget.dragging { will-change: transform; z-index: 5; opacity: 0.85; }
+body.editing .widget.selected { background: var(--accent); }
+body.editing .widget.selected .edit-label { color: #fff; }
+body.editing .widget.swap-target { border-color: var(--ink); border-width: 6px; }
+.edit-ghost { border: 4px solid var(--ink); border-radius: var(--radius); z-index: 4; pointer-events: none; }
+.edit-ghost.invalid { display: none; }
 .edit-label { font-size: 24px; font-weight: 700; color: var(--ink); text-align: center; pointer-events: none; }
 .edit-del {
   position: absolute; top: 6px; right: 6px; width: 52px; height: 52px; border: 0; border-radius: 50%;

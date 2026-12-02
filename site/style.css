@@ -363,9 +363,6 @@ body.dark .icon-btn { background: var(--card); }
 .carousel-foot { display: flex; align-items: center; padding: 0 12px 8px; flex: none; }
 .carousel-change { padding: 4px 12px; border: 0; border-radius: 14px;
   background: var(--line); color: var(--ink); font-size: 15px; font-weight: 600; }
-.carousel-dots { flex: 1; text-align: center; margin-right: 70px; pointer-events: none; }
-.carousel-dots span { display: inline-block; width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: var(--line); }
-.carousel-dots span.on { background: var(--accent); }
 .add-item.picked { border-color: var(--accent); border-width: 4px; }
 .add-item:disabled { opacity: 0.45; }
 .add-check { margin-left: auto; font-size: 28px; font-weight: 700; color: var(--accent); min-width: 28px; }

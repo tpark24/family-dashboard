@@ -284,7 +284,6 @@
       var change = el('button', 'carousel-change', 'Change');
       change.addEventListener('click', function (e) { e.stopPropagation(); openCarouselPicker(); });
       foot.appendChild(change);
-      foot.appendChild(el('div', 'carousel-dots'));
       box.appendChild(foot);
       box.addEventListener('pointerdown', function () { carouselTouched = Date.now(); });
       showCarouselItem(false);
@@ -398,9 +397,6 @@
       slide.className = 'carousel-slide w-' + id + ' ' + sizeClass(w);
       slide.innerHTML = '';
       builders[id](slide);
-      var dots = document.querySelector('.carousel-dots');
-      dots.innerHTML = '';
-      if (items.length > 1) items.forEach(function (_, i) { dots.appendChild(el('span', i === carouselIdx % items.length ? 'on' : '')); });
       slide.style.opacity = 1;
       carouselShownAt = Date.now();
     };

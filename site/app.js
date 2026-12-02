@@ -806,7 +806,7 @@
       renderWidgets();
     });
     box.appendChild(del);
-    box.appendChild(el('div', 'edit-label', WIDGETS[w.id].icon + ' ' + WIDGETS[w.id].label));
+    box.appendChild(el('div', 'edit-label', WIDGETS[w.id].label));
     var grip = el('div', 'edit-resize', '◢');
     box.appendChild(grip);
     box.addEventListener('pointerdown', function (e) { startDrag(e, box, w, e.target === grip ? 'resize' : 'move'); });
@@ -815,7 +815,7 @@
   function renderSteps() {
     var wrap = $('edit-steps'), w = selected;
     wrap.innerHTML = '';
-    $('edit-title').textContent = w ? WIDGETS[w.id].icon + ' ' + WIDGETS[w.id].label + ': ' + w.w + ' × ' + w.h : 'Arranging your home screen';
+    $('edit-title').textContent = w ? WIDGETS[w.id].label + ': ' + w.w + ' × ' + w.h : 'Arranging your home screen';
     if (!$('edit-msg').getAttribute('data-warn')) $('edit-msg').textContent = w ? 'Change its size, or tap another box to swap them.' : EDIT_HELP;
     $('edit-msg').removeAttribute('data-warn');
     if (!w) return;

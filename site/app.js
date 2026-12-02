@@ -602,14 +602,16 @@
     });
   }
   function pickTeam(lg) {
-    var list = $('sp-list'), L = LEAGUES[lg];
+    var list = $('sp-list'), L = LEAGUES[lg], college = !!L[3];
     list.innerHTML = '';
     $('sp-msg').textContent = 'Getting the ' + L[1] + ' teams…';
-    getJson(ESPN + L[0] + '/teams?limit=1000').then(function (d) {
+    var got = getJson(ESPN + L[0] + '/teams?limit=1000').then(function (d) {
       var teams = (((d.sports || [])[0] || {}).leagues || [{}])[0].teams || [];
       teams = teams.map(function (x) { return x.team; }).filter(function (t) { return t && t.id && t.displayName; });
-      teams.sort(function (a, b) { return a.displayName.localeCompare(b.displayName); });
-      var showTeams = function (match) {
+      return teams.sort(function (a, b) { return a.displayName.localeCompare(b.displayName); });
+    });
+    var showTeams = function (match) {
+      got.then(function (teams) {
         list.innerHTML = '';
         var found = teams.filter(function (t) { return !match || (t.displayName + ' ' + (t.abbreviation || '')).toLowerCase().indexOf(match) >= 0; });
         $('sp-msg').textContent = found.length ? 'Tap a team to follow it.' : 'No teams match “' + match + '”. Try a shorter name.';
@@ -626,13 +628,14 @@
           });
           list.appendChild(b);
         });
-      };
-      // College leagues have hundreds of teams, so search those by name.
-      if (teams.length > 60) {
-        hide($('sp-dialog'));
-        openTyper('Search ' + L[1] + ' teams', 'Search', function (text) { show($('sp-dialog')); showTeams(text.trim().toLowerCase()); });
-      } else showTeams('');
-    }).catch(function () { $('sp-msg').textContent = 'Couldn’t get the teams. Check that the frame is on Wi-Fi.'; });
+      }).catch(function () { $('sp-msg').textContent = 'Couldn’t get the teams. Check that the frame is on Wi-Fi.'; });
+    };
+    // College leagues have hundreds of teams, so search those by name. The typing box opens right
+    // away, during the tap: Android only shows its keyboard for a field focused by a tap.
+    if (college) {
+      hide($('sp-dialog'));
+      openTyper('Search ' + L[1] + ' teams', 'Search', function (text) { show($('sp-dialog')); showTeams(text.trim().toLowerCase()); });
+    } else showTeams('');
   }
 
   // ---------- carousel: one box that takes turns showing other boxes ----------

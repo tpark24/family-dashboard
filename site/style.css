@@ -386,4 +386,15 @@ body.dark .icon-btn { background: var(--card); }
 .size-small .wx-days, .size-small .wx-place { display: none; }
 .size-big .wx-icon, .size-big .wx-temp { font-size: 96px; }
 .size-big .wx-days { font-size: 20px; }
+/* One column wide: stack the icon over the temperature and list the days down the box. */
+.shape-narrow .wx-body { align-items: center; text-align: center; }
+.shape-narrow .wx-now { flex-direction: column; }
+.shape-narrow .wx-icon { margin: 0 0 4px; }
+.shape-narrow .wx-days { flex-direction: column; align-self: stretch; text-align: left; font-size: 15px; }
+.shape-narrow .wx-day { display: flex; align-items: center; justify-content: space-between; padding: 3px 0; }
+.shape-narrow .wx-day-icon { font-size: 22px; margin: 0 4px; }
+/* One row tall: today on the left, the next days on the right. */
+.shape-wide .wx-body { flex-direction: row; align-items: center; }
+.shape-wide .wx-days { flex: 1; margin: 0 0 0 24px; justify-content: space-around; }
+.nowrap { white-space: nowrap; }
 #wx-results .add-item { padding: 12px 16px; font-size: 20px; }

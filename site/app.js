@@ -328,12 +328,15 @@
     }
     if (!wxData || wxData.key !== w.lat + ',' + w.lon + w.unit) { body.appendChild(el('p', 'muted', 'Getting the weather for ' + w.name + '…')); return; }
     var d = wxData.d, now = wx(d.current.weather_code);
-    var top = el('div', 'wx-now');
+    var main = el('div', 'wx-main'), top = el('div', 'wx-now');
     top.appendChild(el('span', 'wx-icon', now[0]));
     top.appendChild(el('span', 'wx-temp', Math.round(d.current.temperature_2m) + '°'));
-    body.appendChild(top);
-    body.appendChild(el('div', 'wx-desc', now[1] + ' · H ' + Math.round(d.daily.temperature_2m_max[0]) + '° L ' + Math.round(d.daily.temperature_2m_min[0]) + '°'));
-    body.appendChild(el('div', 'wx-place muted', w.name + (Date.now() - wxData.at > 3 * 3600000 ? ' (not updated lately)' : '')));
+    main.appendChild(top);
+    body.appendChild(main);
+    var desc = el('div', 'wx-desc', now[1] + ' · ');
+    desc.appendChild(el('span', 'nowrap', 'H ' + Math.round(d.daily.temperature_2m_max[0]) + '° L ' + Math.round(d.daily.temperature_2m_min[0]) + '°'));
+    main.appendChild(desc);
+    main.appendChild(el('div', 'wx-place muted', w.name + (Date.now() - wxData.at > 3 * 3600000 ? ' (not updated lately)' : '')));
     var days = el('div', 'wx-days');
     for (var i = 1; i < d.daily.time.length; i++) {
       var p = d.daily.time[i].split('-'), day = el('div', 'wx-day');
@@ -442,7 +445,8 @@
 
   function sizeClass(w) {
     var area = w.w * w.h;
-    return area <= 2 ? 'size-small' : area >= 8 ? 'size-big' : 'size-mid';
+    return (area <= 2 ? 'size-small' : area >= 8 ? 'size-big' : 'size-mid') +
+      (w.w === 1 && w.h > 1 ? ' shape-narrow' : w.h === 1 && w.w >= 3 ? ' shape-wide' : '');
   }
   function place(box, r) {
     box.style.gridColumn = (r.x + 1) + ' / span ' + r.w;

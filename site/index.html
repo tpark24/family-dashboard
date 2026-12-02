@@ -134,7 +134,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 3</p>
+        <p class="hint build">Build 4</p>
       </div>
     </div>
   </div>
@@ -215,17 +215,17 @@
       <div class="photo-grid" id="photo-grid"></div>
       <div class="row-right">
         <button class="btn ghost hidden" id="photos-more">Show more</button>
+        <button class="btn danger" id="photos-delete" disabled>Delete images</button>
         <button class="btn" id="photos-close">Done</button>
       </div>
     </div>
   </div>
   <div id="photo-del-dialog" class="sheet hidden">
     <div class="sheet-card small">
-      <h2>Delete this photo?</h2>
-      <img id="photo-del-img" class="photo-del-img" alt="">
-      <p class="hint" id="photo-del-msg">It will be removed from the frame for good.</p>
+      <h2 id="photo-del-title"></h2>
+      <p class="hint" id="photo-del-msg"></p>
       <div class="row-right">
-        <button class="btn ghost" id="photo-del-cancel">Keep it</button>
+        <button class="btn ghost" id="photo-del-cancel">Cancel</button>
         <button class="btn danger" id="photo-del-ok">Delete</button>
       </div>
     </div>

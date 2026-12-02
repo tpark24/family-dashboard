@@ -961,12 +961,14 @@
       photosLoaded = Date.now();
     }).catch(function () { photos = []; });
   }
-  // ---------- photo manager ----------
-  var managed = [], managedShown = 0, deleting = null, deletingBtn = null;
+  // ---------- photo manager: tap photos to pick them, then delete them together ----------
+  var managed = [], managedShown = 0, picked = {};
   function openPhotoManager() {
     $('photo-grid').innerHTML = '';
     $('photos-msg').textContent = 'Loading…';
     $('photos-more').classList.add('hidden');
+    picked = {};
+    updatePhotoMsg();
     show($('photos-dialog'));
     if (!IN_KIOSK) { $('photos-msg').textContent = 'Photos can only be managed on the frame.'; return; }
     fetch('/__photos/').then(function (r) { return r.json(); }).then(function (list) {
@@ -980,44 +982,67 @@
     var grid = $('photo-grid');
     managed.slice(managedShown, managedShown + 12).forEach(function (p) {
       var b = el('button');
-      b.setAttribute('aria-label', 'Delete this photo');
+      b.setAttribute('aria-label', 'Pick this photo');
+      b.setAttribute('aria-pressed', 'false');
+      b.setAttribute('data-p', p);
       var img = el('img');
       img.src = '/__photos' + p;
       b.appendChild(img);
-      b.addEventListener('click', function () { askDeletePhoto(p, b); });
+      b.addEventListener('click', function () {
+        if (picked[p]) delete picked[p]; else picked[p] = true;
+        b.classList.toggle('picked', !!picked[p]);
+        b.setAttribute('aria-pressed', picked[p] ? 'true' : 'false');
+        updatePhotoMsg();
+      });
       grid.appendChild(b);
     });
     managedShown = Math.min(managed.length, managedShown + 12);
     updatePhotoMsg();
   }
+  function plural(n) { return n + (n === 1 ? ' image' : ' images'); }
   function updatePhotoMsg() {
-    $('photos-msg').textContent = managed.length ? 'Tap a photo to delete it. ' + managed.length + (managed.length === 1 ? ' photo' : ' photos') + ' on the frame.' : 'No photos on the frame yet.';
+    var n = Object.keys(picked).length;
+    $('photos-msg').textContent = !managed.length ? 'No photos on the frame yet.'
+      : n ? plural(n) + ' picked. Tap again to unpick.' : 'Tap the photos you want to delete. ' + managed.length + ' on the frame.';
     $('photos-more').classList.toggle('hidden', managedShown >= managed.length);
+    $('photos-delete').disabled = !n;
+    $('photos-delete').textContent = n ? 'Delete ' + plural(n) : 'Delete images';
   }
-  function askDeletePhoto(p, btn) {
-    deleting = p;
-    deletingBtn = btn;
-    $('photo-del-img').src = '/__photos' + p;
-    $('photo-del-msg').textContent = 'It will be removed from the frame for good.';
+  function askDeletePhotos() {
+    var n = Object.keys(picked).length;
+    if (!n) return;
+    $('photo-del-title').textContent = 'Delete ' + plural(n) + '?';
+    $('photo-del-msg').textContent = (n === 1 ? 'It' : 'They') + ' will be removed from the frame for good.';
     $('photo-del-ok').disabled = false;
     show($('photo-del-dialog'));
   }
-  function deletePhoto() {
-    var p = deleting;
+  function deletePhotos() {
+    var list = Object.keys(picked), failed = 0;
     $('photo-del-ok').disabled = true;
-    fetch('/__delete-photo?p=' + encodeURIComponent(decodeURIComponent(p)), { method: 'POST' }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      hide($('photo-del-dialog'));
-      photos = photos.filter(function (x) { return x !== '/__photos' + p; });
+    $('photo-del-msg').textContent = 'Deleting…';
+    // One at a time, so a failure leaves the rest of the list accurate.
+    list.reduce(function (chain, p) {
+      return chain.then(function () {
+        return fetch('/__delete-photo?p=' + encodeURIComponent(decodeURIComponent(p)), { method: 'POST' }).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          delete picked[p];
+          managed = managed.filter(function (x) { return x !== p; });
+          managedShown--;
+          photos = photos.filter(function (x) { return x !== '/__photos' + p; });
+          var b = document.querySelector('#photo-grid button[data-p="' + p.replace(/"/g, '\\"') + '"]');
+          if (b) b.parentNode.removeChild(b);
+        }).catch(function () { failed++; });
+      });
+    }, Promise.resolve()).then(function () {
       photosLoaded = 0;
-      managed = managed.filter(function (x) { return x !== p; });
-      managedShown--;
-      deletingBtn.parentNode.removeChild(deletingBtn);
       updatePhotoMsg();
       nextWidgetPhoto();
-    }).catch(function () {
-      $('photo-del-msg').textContent = 'That photo couldn’t be deleted. Try again.';
-      $('photo-del-ok').disabled = false;
+      if (failed) {
+        $('photo-del-msg').textContent = plural(failed) + ' couldn’t be deleted. They’re still picked; try again.';
+        $('photo-del-ok').disabled = false;
+      } else {
+        hide($('photo-del-dialog'));
+      }
     });
   }
   function nextWidgetPhoto() {
@@ -1189,7 +1214,8 @@
   on('photos-more', showMorePhotos);
   on('photos-close', function () { hide($('photos-dialog')); });
   on('photo-del-cancel', function () { hide($('photo-del-dialog')); });
-  on('photo-del-ok', deletePhoto);
+  on('photo-del-ok', deletePhotos);
+  on('photos-delete', askDeletePhotos);
   on('qr-close', function () { hide($('qr-dialog')); });
   on('note-delete', deleteNote);
   on('guide-again', openGuide);

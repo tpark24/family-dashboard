@@ -28,15 +28,37 @@ final class UploadServer extends Thread {
   static final File DIR = new File("/sdcard/Pictures/Dashboard");
   private static final String TAG = "FamilyUpload";
 
+  static final int MAX_CALENDAR_BYTES = 8192;
+
   private final String key;
   private final byte[] page;
+  private final byte[] calendarPage;
   private ServerSocket server;
+  // Calendars sent from a phone, waiting for the dashboard to pick them up (JSON objects).
+  // shortcut: kept in memory only, so one sent just before the app restarts is lost; resend it.
+  private final java.util.List<String> pendingCalendars = new java.util.ArrayList<>();
 
-  UploadServer(String key, byte[] page) {
+  UploadServer(String key, byte[] page, byte[] calendarPage) {
     super("upload-server");
     setDaemon(true);
     this.key = key;
     this.page = page;
+    this.calendarPage = calendarPage;
+  }
+
+  /** Calendars sent since the last call, as a JSON array; clears the list. */
+  synchronized String takeCalendars() {
+    StringBuilder b = new StringBuilder("[");
+    for (int i = 0; i < pendingCalendars.size(); i++) {
+      if (i > 0) b.append(',');
+      b.append(pendingCalendars.get(i));
+    }
+    pendingCalendars.clear();
+    return b.append(']').toString();
+  }
+
+  private synchronized void addCalendar(String json) {
+    if (pendingCalendars.size() < 20) pendingCalendars.add(json);
   }
 
   @Override
@@ -108,6 +130,27 @@ final class UploadServer extends Thread {
         respond(sock, 403, "text/plain", "This link has expired. Scan the QR code on the frame again.".getBytes("UTF-8"));
       } else if ("GET".equals(parts[0]) && "/".equals(path)) {
         respond(sock, 200, "text/html", page);
+      } else if ("GET".equals(parts[0]) && "/calendar".equals(path)) {
+        respond(sock, 200, "text/html", calendarPage);
+      } else if ("POST".equals(parts[0]) && "/calendar".equals(path)) {
+        if (length <= 0 || length > MAX_CALENDAR_BYTES) {
+          respond(sock, 413, "text/plain", "Too large".getBytes("UTF-8"));
+          return;
+        }
+        byte[] body = new byte[(int) length];
+        int off = 0;
+        while (off < body.length) {
+          int n = in.read(body, off, body.length - off);
+          if (n < 0) throw new IOException("cut off");
+          off += n;
+        }
+        String json = calendarJson(new String(body, "UTF-8"));
+        if (json == null) {
+          respond(sock, 400, "text/plain", "That doesn't look like a calendar link.".getBytes("UTF-8"));
+          return;
+        }
+        addCalendar(json);
+        respond(sock, 200, "text/plain", "ok".getBytes("UTF-8"));
       } else if ("POST".equals(parts[0]) && "/upload".equals(path)) {
         if (length <= 0 || length > MAX_BYTES) {
           respond(sock, 413, "text/plain", "Photo too large".getBytes("UTF-8"));
@@ -152,6 +195,36 @@ final class UploadServer extends Thread {
     }
   }
 
+  /**
+   * The phone page posts name=...&url=...&color=... (form encoded). Returns a clean JSON object,
+   * or null when the link isn't http(s)/webcal. Everything is re-encoded, so the page's text can't
+   * inject anything into the dashboard.
+   */
+  static String calendarJson(String form) {
+    Uri q = Uri.parse("http://x/?" + form);
+    String url = q.getQueryParameter("url");
+    String name = q.getQueryParameter("name");
+    String color = q.getQueryParameter("color");
+    if (url == null) return null;
+    url = url.trim();
+    String lower = url.toLowerCase(java.util.Locale.ROOT);
+    if (!(lower.startsWith("https://") || lower.startsWith("http://") || lower.startsWith("webcal://")) || url.length() > 2000) return null;
+    if (name == null || name.trim().isEmpty()) name = "Calendar";
+    if (color == null || !color.matches("#[0-9a-fA-F]{6}")) color = "";
+    return "{\"name\":" + jsonString(name.trim()) + ",\"url\":" + jsonString(url) + ",\"color\":" + jsonString(color) + "}";
+  }
+
+  static String jsonString(String s) {
+    StringBuilder b = new StringBuilder("\"");
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      if (c == '"' || c == '\\') b.append('\\').append(c);
+      else if (c < 0x20 || c == '<' || c == '>' || c == '&' || c > 0x7e) b.append(String.format("\\u%04x", (int) c));
+      else b.append(c);
+    }
+    return b.append('"').toString();
+  }
+
   private static String readLine(InputStream in) throws IOException {
     ByteArrayOutputStream b = new ByteArrayOutputStream();
     int c;
@@ -164,7 +237,7 @@ final class UploadServer extends Thread {
   }
 
   private static void respond(Socket sock, int code, String type, byte[] body) throws IOException {
-    String reason = code == 200 ? "OK" : code == 403 ? "Forbidden" : code == 413 ? "Too Large" : "Not Found";
+    String reason = code == 200 ? "OK" : code == 400 ? "Bad Request" : code == 403 ? "Forbidden" : code == 413 ? "Too Large" : "Not Found";
     OutputStream out = sock.getOutputStream();
     out.write(("HTTP/1.1 " + code + " " + reason + "\r\nContent-Type: " + type + "; charset=utf-8\r\n"
         + "Content-Length: " + body.length + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").getBytes("UTF-8"));

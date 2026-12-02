@@ -33,7 +33,9 @@ On Windows, run the script from Git Bash or WSL.
 ## Using it
 
 - **Calendars:** any calendar with an iCal/ICS link (Google "secret address in iCal format", iCloud
-  public calendar link, Outlook published calendar). Add as many as you like in Settings.
+  public calendar link, Outlook published calendar). Add as many as you like in Settings. The
+  "Connect a calendar" dialog shows a QR code: the phone page (`site/calendar.html`, served by the
+  frame on :8080) has per-app help and sends the pasted link to the frame, so nobody types it.
 - **Photos:** Settings → **Add photos from a phone** shows a QR code. Anyone on the same Wi-Fi
   scans it with their camera, picks photos, and they're shrunk and saved to the frame
   (`/sdcard/Pictures/Dashboard`). Anything in `Pictures` or `DCIM` shows, so `adb push` works too.

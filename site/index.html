@@ -149,6 +149,14 @@
   <div id="cal-dialog" class="sheet hidden">
     <div class="sheet-card small">
       <h2>Connect a calendar</h2>
+      <div class="qr-row cal-qr" id="cal-qr-row">
+        <div id="cal-qr" class="qr-code"></div>
+        <div>
+          <p><b>Easiest:</b> scan this with your phone's camera. It opens a page with step-by-step help, where you paste your calendar link and send it here.</p>
+          <p class="hint" id="cal-qr-url"></p>
+        </div>
+      </div>
+      <div class="look-label" id="cal-type-label">Or type the link here</div>
       <label>Name<input id="cal-name" type="text" placeholder="e.g. Family" autocomplete="off"></label>
       <label>Calendar link (iCal / ICS address)<input id="cal-url" type="url" placeholder="https://… or webcal://…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <div class="colors" id="cal-colors"></div>
@@ -168,7 +176,7 @@
       <p><b>Google Calendar:</b> on a computer, open calendar.google.com, then Settings, click your calendar on the left, and copy <i>Secret address in iCal format</i>.</p>
       <p><b>iPhone / iCloud:</b> in the Calendar app tap Calendars, tap the &#9432; next to a calendar, turn on <i>Public Calendar</i>, and tap <i>Share Link</i>.</p>
       <p><b>Outlook:</b> on outlook.com go to Settings, Calendar, Shared calendars, <i>Publish a calendar</i>, and copy the ICS link.</p>
-      <p class="hint">Tip: text the link to yourself, then ask whoever set up this frame to add it for you.</p>
+      <p class="hint">Tip: you don't have to type it. Tap <b>+ Connect a calendar</b> and scan the code with your phone, then paste the link there.</p>
       <div class="row-right"><button class="btn" id="cal-help-close">Got it</button></div>
     </div>
   </div>
@@ -239,6 +247,8 @@
       </div>
     </div>
   </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
 
   <script src="ics.js"></script>
   <script src="sun.js"></script>

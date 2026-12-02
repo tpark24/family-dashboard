@@ -451,6 +451,13 @@ public class MainActivity extends Activity {
     if (path == null || path.isEmpty()) path = "/";
     if (path.equals("/__ics")) return fetchCalendar(u.getQueryParameter("u"));
     if (path.startsWith("/__photos")) return photo(path.substring("/__photos".length()));
+    if (path.equals("/__pending-calendars")) {
+      Map<String, String> h = new HashMap<>();
+      h.put("Cache-Control", "no-cache");
+      String json = uploads == null ? "[]" : uploads.takeCalendars();
+      return new WebResourceResponse("application/json", "utf-8", 200, "OK", h,
+          new ByteArrayInputStream(json.getBytes()));
+    }
     if (path.equals("/__upload-info")) {
       Map<String, String> h = new HashMap<>();
       h.put("Cache-Control", "no-cache");
@@ -475,6 +482,16 @@ public class MainActivity extends Activity {
 
   private UploadServer uploads;
 
+  private byte[] readAsset(String path) throws IOException {
+    InputStream in = getAssets().open(LOCAL_ASSETS + path);
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    byte[] buf = new byte[8192];
+    int n;
+    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+    in.close();
+    return out.toByteArray();
+  }
+
   private void startUploadServer() {
     android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
     String key = prefs.getString(PREF_UPLOAD_KEY, null);
@@ -487,13 +504,7 @@ public class MainActivity extends Activity {
       prefs.edit().putString(PREF_UPLOAD_KEY, key).apply();
     }
     try {
-      InputStream in = getAssets().open(LOCAL_ASSETS + "/upload.html");
-      java.io.ByteArrayOutputStream page = new java.io.ByteArrayOutputStream();
-      byte[] buf = new byte[8192];
-      int n;
-      while ((n = in.read(buf)) > 0) page.write(buf, 0, n);
-      in.close();
-      uploads = new UploadServer(key, page.toByteArray());
+      uploads = new UploadServer(key, readAsset("/upload.html"), readAsset("/calendar.html"));
       uploads.start();
     } catch (IOException e) {
       Log.w(TAG, "No upload page bundled; phone uploads are off", e);

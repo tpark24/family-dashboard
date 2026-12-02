@@ -338,3 +338,8 @@ body.dark .icon-btn { background: var(--card); }
 }
 
 .row.hidden { display: none !important; }
+.cal-qr { margin-bottom: 4px; }
+.cal-qr .qr-code { width: 180px; height: 180px; }
+.cal-qr p { margin: 0 0 8px; }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: 80%; padding: 16px 26px; border-radius: 16px;
+  background: var(--ink); color: var(--bg); font-size: 22px; font-weight: 600; text-align: center; z-index: 200; }

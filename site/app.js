@@ -148,6 +148,14 @@
   }
   function show(e) { e.classList.remove('hidden'); }
   function hide(e) { e.classList.add('hidden'); }
+  var toastTimer = null;
+  function toast(text, ms) {
+    var t = $('toast');
+    t.textContent = text;
+    t.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.add('hidden'); }, ms || 5000);
+  }
   function isOpen(id) { return !$(id).classList.contains('hidden'); }
   function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
   function timeText(d) { return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
@@ -643,22 +651,28 @@
   });
 
   // ---------- phone upload QR ----------
-  function openQr() {
-    $('qr-code').innerHTML = '';
-    $('qr-url').textContent = 'Getting the frame’s address…';
-    show($('qr-dialog'));
+  // Draws the frame's phone link (with `path` swapped in) as a QR code; hides `row` when offline.
+  function showPhoneCode(box, hint, path, row) {
+    box.innerHTML = '';
+    hint.textContent = 'Getting the frame’s address…';
     var info = IN_KIOSK ? fetch('/__upload-info').then(function (r) { return r.json(); }) : Promise.resolve({ url: '' });
     info.catch(function () { return { url: '' }; }).then(function (d) {
       if (!d.url) {
-        $('qr-url').textContent = 'The frame isn’t on Wi-Fi right now. Connect it to Wi-Fi and try again.';
+        hint.textContent = 'The frame isn’t on Wi-Fi right now. Connect it to Wi-Fi and try again.';
+        if (row) row.classList.add('hidden');
         return;
       }
+      var url = d.url.replace('/?k=', path + '?k=');
       var qr = qrcode(0, 'M');
-      qr.addData(d.url);
+      qr.addData(url);
       qr.make();
-      $('qr-code').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
-      $('qr-url').textContent = 'Or type this into the phone’s browser: ' + d.url;
+      box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+      hint.textContent = 'Or type this into a browser on the same Wi-Fi: ' + url;
     });
+  }
+  function openQr() {
+    show($('qr-dialog'));
+    showPhoneCode($('qr-code'), $('qr-url'), '/');
   }
 
   // ---------- fun fact & countdown ----------
@@ -786,7 +800,10 @@
     $('cal-status').textContent = '';
     calColor = COLORS[state.calendars.length % COLORS.length];
     renderSwatches($('cal-colors'), COLORS, calColor, function (c) { calColor = c; openCalColors(); });
+    $('cal-qr-row').classList.toggle('hidden', !IN_KIOSK);
+    $('cal-type-label').classList.toggle('hidden', !IN_KIOSK);
     show($('cal-dialog'));
+    if (IN_KIOSK) showPhoneCode($('cal-qr'), $('cal-qr-url'), '/calendar', $('cal-qr-row'));
   }
   function openCalColors() { renderSwatches($('cal-colors'), COLORS, calColor, function (c) { calColor = c; openCalColors(); }); }
   function renderSwatches(box, colors, picked, onPick) {
@@ -809,15 +826,44 @@
     var cal = { name: name, url: url, color: calColor };
     $('cal-status').textContent = 'Checking the link…';
     $('cal-save').disabled = true;
-    fetchCalendar(cal).then(function () {
-      state.calendars.push(cal);
-      save();
+    addCalendar(cal).then(function () {
       hide($('cal-dialog'));
-      refreshCalendars();
-      renderCalendarSettings();
     }).catch(function () {
       $('cal-status').textContent = 'That link didn’t work. Check that it’s the private iCal/ICS address and that the frame is on Wi-Fi.';
     }).then(function () { $('cal-save').disabled = false; });
+  }
+
+  function addCalendar(cal) {
+    return fetchCalendar(cal).then(function () {
+      state.calendars.push(cal);
+      save();
+      refreshCalendars();
+      renderCalendarSettings();
+      if (isOpen('guide')) renderGuide();
+    });
+  }
+
+  // Calendars sent from the phone page. Checked often while someone is likely adding one.
+  var pendingTick = 0;
+  function checkPhoneCalendars() {
+    if (!IN_KIOSK) return;
+    if (!(isOpen('cal-dialog') || isOpen('guide') || isOpen('settings')) && pendingTick++ % 12) return;
+    fetch('/__pending-calendars').then(function (r) { return r.json(); }).then(function (list) {
+      list.forEach(function (c) {
+        if (state.calendars.some(function (x) { return x.url === c.url; })) {
+          toast('“' + c.name + '” is already connected.');
+          return;
+        }
+        var cal = { name: c.name, url: c.url, color: c.color || COLORS[state.calendars.length % COLORS.length] };
+        toast('Checking “' + cal.name + '” from your phone…');
+        addCalendar(cal).then(function () {
+          if (isOpen('cal-dialog')) hide($('cal-dialog'));
+          toast('✅ “' + cal.name + '” is connected!');
+        }).catch(function () {
+          toast('That link from your phone didn’t work. Make sure it’s the private iCal/ICS address.', 9000);
+        });
+      });
+    }).catch(function () { /* not in the kiosk app, or an old one */ });
   }
 
   // ---------- settings ----------
@@ -972,7 +1018,7 @@
   // ---------- first-boot guide ----------
   var GUIDE = [
     { emoji: '👋', title: 'Welcome to your dashboard!', text: 'It shows your calendar, a to-do list, notes, a fun fact and your photos. This short tour shows you how it works. Tap Next to keep going.', extra: 'name' },
-    { emoji: '📅', title: 'Your calendar', text: 'The Coming up box lists the next two weeks. You can connect Google, iPhone (iCloud) or Outlook calendars, as many as you like. You can also do this later in Settings.', extra: 'calendar' },
+    { emoji: '📅', title: 'Your calendar', text: 'The Coming up box lists the next two weeks. Connect Google, iPhone (iCloud) or Outlook calendars, as many as you like. Tap Connect and scan the code with your phone: you paste the link there, no typing on the frame. You can also do this later in Settings.', extra: 'calendar' },
     { emoji: '✅', title: 'Your to-do list', text: 'Tap “Add something…”. A typing box opens at the top of the screen, above the keyboard. Type, then tap Add. Tap an item to check it off. Tap × to remove it.' },
     { emoji: '📝', title: 'Your notes', text: 'Tap “+ New note” to write one. It opens at the top of the screen so the keyboard never hides your words. Tap a note to read or change it, pick a color, or delete it.' },
     { emoji: '🖼️', title: 'Your photos', text: 'When nobody touches the screen for a few minutes, your photos fill the screen. Tap anywhere to come back. To add photos, anyone on your Wi-Fi can scan a code with their phone camera.', extra: 'photos' },
@@ -1106,6 +1152,7 @@
   setInterval(function () { renderHeader(); applyLook(); }, 60000);
   setInterval(checkIdle, 15000);
   setInterval(refreshCalendars, 15 * 60000);
+  setInterval(checkPhoneCalendars, 5000);
   setInterval(nextWidgetPhoto, 30000);
   // Drop finished events, roll over to the next day, and keep the countdown current.
   setInterval(function () { renderAgenda(); renderCountdown(); }, 5 * 60000);

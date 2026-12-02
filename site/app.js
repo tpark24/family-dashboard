@@ -301,10 +301,13 @@
     82: ['🌧️', 'Heavy showers'], 85: ['🌨️', 'Snow showers'], 86: ['🌨️', 'Snow showers'], 95: ['⛈️', 'Thunderstorms'], 96: ['⛈️', 'Thunderstorms'], 99: ['⛈️', 'Thunderstorms'] };
   function wx(code) { return WX[code] || ['🌡️', '']; }
   function zoneName() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }
+  // The frame's old Android doesn't trust Open-Meteo's new certificate, so the kiosk uses plain http.
+  // Responses only ever reach the page through textContent and Math.round.
+  var WX_SCHEME = IN_KIOSK ? 'http://' : 'https://';
   function refreshWeather() {
     var w = state.weather;
     if (w.lat === null) return Promise.resolve();
-    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + w.lat + '&longitude=' + w.lon +
+    var url = WX_SCHEME + 'api.open-meteo.com/v1/forecast?latitude=' + w.lat + '&longitude=' + w.lon +
       '&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5' +
       (w.unit === 'F' ? '&temperature_unit=fahrenheit' : '');
     return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
@@ -352,7 +355,7 @@
     openTyper('Your city or ZIP code', 'Search', function (text) {
       openWeather();
       $('wx-msg').textContent = 'Searching…';
-      fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=' + encodeURIComponent(text))
+      fetch(WX_SCHEME + 'geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=' + encodeURIComponent(text))
         .then(function (r) { return r.json(); }).then(function (d) {
           var res = d.results || [];
           $('wx-msg').textContent = res.length ? 'Which one is it?' : 'No places found for “' + text + '”. Try just the city name.';

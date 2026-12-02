@@ -467,6 +467,8 @@ public class MainActivity extends Activity {
     if (path == null || path.isEmpty()) path = "/";
     if (path.equals("/__ics")) return fetchRemote(u.getQueryParameter("u"), "text/calendar");
     if (path.equals("/__page")) return fetchRemote(u.getQueryParameter("u"), "text/html");
+    // The WebView itself can't verify many sites' certificates, so recipe photos come through here too.
+    if (path.equals("/__img")) return fetchRemote(u.getQueryParameter("u"), "image/jpeg");
     if (path.startsWith("/__photos")) return photo(path.substring("/__photos".length()));
     if (path.equals("/__pending-calendars")) {
       Map<String, String> h = new HashMap<>();
@@ -550,6 +552,7 @@ public class MainActivity extends Activity {
       c.setInstanceFollowRedirects(true);
       int code = c.getResponseCode();
       if (code != 200) {
+        Log.w(TAG, "Fetch for " + mime + " got HTTP " + code);
         return new WebResourceResponse("text/plain", "utf-8", 502, "Upstream " + code, headers, null);
       }
       return new WebResourceResponse(mime, "utf-8", 200, "OK", headers, c.getInputStream());

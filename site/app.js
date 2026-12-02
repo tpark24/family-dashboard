@@ -1118,7 +1118,7 @@
     var img = $('recipe-img');
     img.classList.toggle('hidden', !r.image);
     img.onerror = function () { img.classList.add('hidden'); };
-    img.src = r.image || '';
+    img.src = !r.image ? '' : IN_KIOSK ? '/__img?u=' + encodeURIComponent(r.image) : r.image;
     var ing = $('recipe-ingredients'), steps = $('recipe-steps');
     ing.innerHTML = '';
     steps.innerHTML = '';

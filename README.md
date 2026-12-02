@@ -4,8 +4,10 @@ A touch dashboard for a 10.1" Frameo photo frame (1280×800, Android 8.1): calen
 note, and a photo slideshow when nobody is touching it. Built as a Christmas gift.
 
 Adapted from Wes Bos's [photo-frame-dashboard](https://github.com/wesbos/photo-frame-dashboard)
-(MIT). The `kiosk/` Android app is his, with two additions: it fetches calendar feeds for the page
-(they block direct browser access) and serves photos from the frame's `Pictures` and `DCIM` folders.
+(MIT). The `kiosk/` Android app is his, with three additions: it fetches calendar feeds for the page
+(they block direct browser access), serves photos from the frame's `Pictures` and `DCIM` folders, and
+runs a small photo upload page on port 8080 for phones (`UploadServer.java`, key-protected).
+Fonts: Nunito, Lora and Caveat (SIL OFL, `site/fonts/`). QR codes: qrcode-generator (MIT).
 
 ## Setting up a frame
 
@@ -32,9 +34,13 @@ On Windows, run the script from Git Bash or WSL.
 
 - **Calendars:** any calendar with an iCal/ICS link (Google "secret address in iCal format", iCloud
   public calendar link, Outlook published calendar). Add as many as you like in Settings.
-- **Photos:** anything in the frame's `Pictures` or `DCIM` folders. Add more with
-  `adb push photos/. /sdcard/Pictures/Dashboard/` or by copying over USB.
-- **Customize:** the ⚙️ button turns boxes on/off and reorders them.
+- **Photos:** Settings → **Add photos from a phone** shows a QR code. Anyone on the same Wi-Fi
+  scans it with their camera, picks photos, and they're shrunk and saved to the frame
+  (`/sdcard/Pictures/Dashboard`). Anything in `Pictures` or `DCIM` shows, so `adb push` works too.
+- **Customize:** the ⚙️ button turns boxes on/off, sets each one's size (small, wide, tall, big on a
+  4×2 grid), reorders them, and sets the color theme, accent, font, text size and night mode.
+  Boxes: clock, calendar, to-do, notes, photos, fun fact, countdown.
+- **Typing:** every text box opens in the top half of the screen so the keyboard never covers it.
 - **Stuck?** Hold two fingers still on the screen for 2 seconds for the frame menu (Wi-Fi, reload).
 
 ## Developing

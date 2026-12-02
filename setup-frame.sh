@@ -58,8 +58,10 @@ fi
 
 say "Installing the dashboard app"
 adb install -r "$APK"
-# Lets the slideshow read photos in Pictures/ and DCIM/.
+# Lets the slideshow read photos in Pictures/ and DCIM/, and phones save photos via the QR code.
 adb shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE
+adb shell pm grant "$PKG" android.permission.WRITE_EXTERNAL_STORAGE
+adb shell mkdir -p /sdcard/Pictures/Dashboard
 
 if [ -n "$PHOTOS" ]; then
   say "Copying photos from $PHOTOS"

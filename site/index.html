@@ -25,7 +25,7 @@
     <img id="slide-a" class="slide" alt="">
     <img id="slide-b" class="slide" alt="">
     <div class="slide-clock" id="slide-clock"></div>
-    <div class="slide-empty hidden" id="slide-empty">No photos yet. Copy photos into the frame's <b>Pictures</b> folder and they will show up here.<br><br>Tap anywhere to go back.</div>
+    <div class="slide-empty hidden" id="slide-empty">No photos yet. Open ⚙️ Settings → <b>Add photos from a phone</b> to send some.<br><br>Tap anywhere to go back.</div>
   </div>
 
   <!-- Settings -->
@@ -42,8 +42,44 @@
         </section>
         <section>
           <h3>Home screen</h3>
-          <p class="hint">Turn each box on or off, and use the arrows to change the order.</p>
+          <p class="hint">Turn boxes on or off, pick their size, and use the arrows to change the order.</p>
           <div id="set-widgets"></div>
+          <p class="hint warn" id="set-fit"></p>
+        </section>
+        <section>
+          <h3>Countdown</h3>
+          <label class="row">Counting down to <input id="set-cd-label" type="text" class="inline" placeholder="Christmas" autocomplete="off"></label>
+          <label class="row">Date <input id="set-cd-date" type="date" class="inline"></label>
+        </section>
+        <section>
+          <h3>Look and feel</h3>
+          <div class="row">Color theme <div class="colors" id="set-themes"></div></div>
+          <div class="row">Accent color <div class="colors" id="set-accents"></div></div>
+          <label class="row">Light or dark
+            <select id="set-mode">
+              <option value="light">Always light</option>
+              <option value="dark">Always dark</option>
+              <option value="auto">Dark at night</option>
+            </select>
+          </label>
+          <div class="row" id="set-night-row">Night is from
+            <span><select id="set-night-from" class="short"></select> to <select id="set-night-to" class="short"></select></span>
+          </div>
+          <label class="row">Font
+            <select id="set-font">
+              <option value="classic">Classic</option>
+              <option value="rounded">Rounded</option>
+              <option value="elegant">Elegant</option>
+              <option value="handwritten">Handwritten</option>
+            </select>
+          </label>
+          <label class="row">Text size
+            <select id="set-zoom">
+              <option value="1">Normal</option>
+              <option value="1.1">Large</option>
+              <option value="1.2">Extra large</option>
+            </select>
+          </label>
         </section>
         <section>
           <h3>Calendars</h3>
@@ -53,6 +89,7 @@
         </section>
         <section>
           <h3>Photos</h3>
+          <button class="btn" id="qr-open">📱 Add photos from a phone</button>
           <label class="row">Start the slideshow after
             <select id="set-idle">
               <option value="1">1 minute</option>
@@ -109,6 +146,47 @@
     </div>
   </div>
 
+  <!-- Note editor: pinned to the top so the on-screen keyboard doesn't cover it -->
+  <div id="note-editor" class="sheet top hidden">
+    <div class="sheet-card note-card-edit">
+      <textarea id="note-text" placeholder="Write your note…"></textarea>
+      <div class="note-tools">
+        <div class="colors" id="note-colors"></div>
+        <button class="btn ghost" id="note-delete">Delete</button>
+        <button class="btn" id="note-done">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phone upload QR code -->
+  <div id="qr-dialog" class="sheet hidden">
+    <div class="sheet-card small qr-card">
+      <h2>Add photos from a phone</h2>
+      <div class="qr-row">
+        <div id="qr-code" class="qr-code"></div>
+        <ol class="qr-steps">
+          <li>Make sure the phone is on the same Wi-Fi as this frame.</li>
+          <li>Open the phone's camera and point it at this code.</li>
+          <li>Tap the link that pops up, then <b>Choose photos</b>.</li>
+        </ol>
+      </div>
+      <p class="hint" id="qr-url"></p>
+      <div class="row-right"><button class="btn" id="qr-close">Done</button></div>
+    </div>
+  </div>
+
+  <!-- Typing box for the to-do list: sits above the on-screen keyboard -->
+  <div id="typer" class="sheet top hidden">
+    <div class="sheet-card typer-card">
+      <div class="typer-title" id="typer-title"></div>
+      <form id="typer-form" class="typer-row">
+        <input id="typer-input" type="text" autocomplete="off">
+        <button class="btn" type="submit" id="typer-ok">Add</button>
+      </form>
+      <button class="btn ghost small" id="typer-cancel">Cancel</button>
+    </div>
+  </div>
+
   <!-- First-boot guide -->
   <div id="guide" class="guide hidden">
     <div class="guide-card">
@@ -125,6 +203,8 @@
   </div>
 
   <script src="ics.js"></script>
+  <script src="facts.js"></script>
+  <script src="qrcode.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

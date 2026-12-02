@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send photos to the frame</title>
+<style>
+  :root { --bg: #f6f1ea; --card: #fffdf9; --ink: #2b2622; --muted: #8a8079; --accent: #e0684b; --ok: #3f8f6b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1d1a17; --card: #2a2622; --ink: #f3ece4; --muted: #a59b92; --accent: #f08a6c; --ok: #6cc296; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 32px 16px; text-align: center; }
+  h1 { font-size: 28px; margin: 8px 0; }
+  p { color: var(--muted); }
+  .pick { display: block; width: 100%; padding: 22px; margin: 24px 0 12px; border: 0; border-radius: 18px;
+    background: var(--accent); color: #fff; font-size: 22px; font-weight: 700; }
+  input[type=file] { display: none; }
+  #status { min-height: 28px; font-weight: 600; }
+  #status.ok { color: var(--ok); }
+  .bar { height: 10px; border-radius: 5px; background: rgba(128,128,128,.25); overflow: hidden; margin: 12px 0; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .thumbs { display: grid; grid-template-columns: repeat(4, 1fr); grid-gap: 6px; margin-top: 12px; }
+  .thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <div style="font-size:56px">🖼️</div>
+  <h1>Send photos to the frame</h1>
+  <p>Pick photos from your phone. They'll show up in the frame's slideshow in a minute or two.</p>
+  <label class="pick" for="files">Choose photos</label>
+  <input id="files" type="file" accept="image/*" multiple>
+  <div class="bar"><span id="bar"></span></div>
+  <div id="status"></div>
+  <div class="thumbs" id="thumbs"></div>
+</main>
+<script>
+  // Runs on the sender's phone (a modern browser). Photos are shrunk to the frame's screen
+  // size and turned into JPEG here, so iPhone HEIC photos work and uploads stay small.
+  const key = new URLSearchParams(location.search).get('k');
+  const MAX = 1920;
+  const $ = (id) => document.getElementById(id);
+
+  function shrink(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * scale);
+        c.height = Math.round(img.naturalHeight * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(img.src);
+        c.toBlob((b) => (b ? resolve(b) : reject(new Error('could not convert'))), 'image/jpeg', 0.85);
+      };
+      img.onerror = () => reject(new Error('not a photo this phone can open'));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  $('files').addEventListener('change', async (e) => {
+    const files = [...e.target.files];
+    if (!files.length) return;
+    let sent = 0, failed = 0;
+    $('status').className = '';
+    for (const f of files) {
+      $('status').textContent = `Sending ${sent + failed + 1} of ${files.length}…`;
+      try {
+        const blob = await shrink(f);
+        const r = await fetch('/upload?k=' + encodeURIComponent(key), { method: 'POST', body: blob });
+        if (!r.ok) throw new Error(await r.text());
+        sent++;
+        const t = document.createElement('img');
+        t.src = URL.createObjectURL(blob);
+        $('thumbs').prepend(t);
+      } catch (err) {
+        failed++;
+        console.warn(f.name, err);
+      }
+      $('bar').style.width = ((sent + failed) / files.length * 100) + '%';
+    }
+    $('status').className = failed ? '' : 'ok';
+    $('status').textContent = failed
+      ? `Sent ${sent}. ${failed} didn't go through. Make sure you're on the same Wi-Fi as the frame.`
+      : `Sent ${sent} photo${sent === 1 ? '' : 's'}! 🎉`;
+    e.target.value = '';
+  });
+</script>
+</body>
+</html>

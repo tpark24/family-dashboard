@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
   static final String DEFAULT_URL = "http://127.0.0.1:8765/";
   static final String PREFS = "kiosk";
   static final String PREF_URL = "url";
+  static final String PREF_UPLOAD_KEY = "upload_key";
   static final String PREF_MENU_BUTTON = "menu_button";
   static final String PREF_BOOTANIM_EXIT = "bootanim_exit";
   static final long EXIT_HOLD_MS = 1500;
@@ -196,6 +197,8 @@ public class MainActivity extends Activity {
     keepNavigationEnabled();
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+
+    startUploadServer();
 
     web = new WebView(this);
     WebSettings s = web.getSettings();
@@ -448,6 +451,13 @@ public class MainActivity extends Activity {
     if (path == null || path.isEmpty()) path = "/";
     if (path.equals("/__ics")) return fetchCalendar(u.getQueryParameter("u"));
     if (path.startsWith("/__photos")) return photo(path.substring("/__photos".length()));
+    if (path.equals("/__upload-info")) {
+      Map<String, String> h = new HashMap<>();
+      h.put("Cache-Control", "no-cache");
+      String json = "{\"url\":\"" + (uploads == null ? "" : uploads.address()) + "\"}";
+      return new WebResourceResponse("application/json", "utf-8", 200, "OK", h,
+          new ByteArrayInputStream(json.getBytes()));
+    }
     if (path.endsWith("/")) path += "index.html";
     Map<String, String> headers = new HashMap<>();
     headers.put("Cache-Control", "no-cache");
@@ -460,6 +470,33 @@ public class MainActivity extends Activity {
     } catch (IOException e) {
       Log.w(TAG, "No bundled file for " + path);
       return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, null);
+    }
+  }
+
+  private UploadServer uploads;
+
+  private void startUploadServer() {
+    android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+    String key = prefs.getString(PREF_UPLOAD_KEY, null);
+    if (key == null) {
+      String abc = "abcdefghjkmnpqrstuvwxyz23456789";
+      java.security.SecureRandom r = new java.security.SecureRandom();
+      StringBuilder b = new StringBuilder();
+      for (int i = 0; i < 10; i++) b.append(abc.charAt(r.nextInt(abc.length())));
+      key = b.toString();
+      prefs.edit().putString(PREF_UPLOAD_KEY, key).apply();
+    }
+    try {
+      InputStream in = getAssets().open(LOCAL_ASSETS + "/upload.html");
+      java.io.ByteArrayOutputStream page = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[8192];
+      int n;
+      while ((n = in.read(buf)) > 0) page.write(buf, 0, n);
+      in.close();
+      uploads = new UploadServer(key, page.toByteArray());
+      uploads.start();
+    } catch (IOException e) {
+      Log.w(TAG, "No upload page bundled; phone uploads are off", e);
     }
   }
 
@@ -886,6 +923,7 @@ public class MainActivity extends Activity {
     unregisterReceiver(networkChange);
     handler.removeCallbacksAndMessages(null);
     if (web != null) web.destroy();
+    if (uploads != null) uploads.close();
     super.onDestroy();
   }
 

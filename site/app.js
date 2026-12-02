@@ -279,10 +279,13 @@
         return;
       }
       box.appendChild(el('div', 'carousel-slide'));
+      // A footer row of its own, so the button never covers a button inside the slide.
+      var foot = el('div', 'carousel-foot');
       var change = el('button', 'carousel-change', 'Change');
       change.addEventListener('click', function (e) { e.stopPropagation(); openCarouselPicker(); });
-      box.appendChild(change);
-      box.appendChild(el('div', 'carousel-dots'));
+      foot.appendChild(change);
+      foot.appendChild(el('div', 'carousel-dots'));
+      box.appendChild(foot);
       box.addEventListener('pointerdown', function () { carouselTouched = Date.now(); });
       showCarouselItem(false);
     }

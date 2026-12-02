@@ -195,7 +195,7 @@ body.editing .widget.swap-target { border-color: var(--ink); border-width: 6px; 
 
 /* fun fact */
 .fact-text { flex: 1; margin: 0; font-size: 22px; line-height: 1.4; overflow: hidden; }
-.size-small .fact-text { font-size: 19px; }
+.size-small .fact-text { font-size: 17px; line-height: 1.3; }
 .size-big .fact-text { font-size: 30px; }
 
 /* countdown */
@@ -205,7 +205,7 @@ body.editing .widget.swap-target { border-color: var(--ink); border-width: 6px; 
 .size-big .cd-num { font-size: 150px; }
 .size-small .cd-num { font-size: 56px; }
 .size-small .cd-label { font-size: 17px; margin-top: 2px; }
-.w-fact.size-small h2 { display: none; }
+.w-fact.size-small h2 { font-size: 18px; margin-bottom: 4px; }
 
 /* ---------- sheets (settings, dialogs) ---------- */
 .sheet {

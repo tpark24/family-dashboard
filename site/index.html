@@ -134,7 +134,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 6</p>
+        <p class="hint build">Build 7</p>
       </div>
     </div>
   </div>
@@ -264,6 +264,20 @@
       </div>
       <p class="hint" id="qr-url"></p>
       <div class="row-right"><button class="btn" id="qr-close">Done</button></div>
+    </div>
+  </div>
+
+  <!-- Weather location: opened by tapping the weather box -->
+  <div id="wx-dialog" class="sheet hidden">
+    <div class="sheet-card small">
+      <h2>Weather</h2>
+      <p class="hint" id="wx-msg"></p>
+      <div id="wx-results"></div>
+      <div class="row">Temperature in <button class="toggle on" id="wx-unit">°F</button></div>
+      <div class="row-right">
+        <button class="btn ghost" id="wx-search">Set location</button>
+        <button class="btn" id="wx-close">Done</button>
+      </div>
     </div>
   </div>
 

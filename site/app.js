@@ -13,6 +13,7 @@
     photos: { label: 'Photos', desc: 'A changing photo from the frame', icon: '🖼️', min: [1, 1], def: [2, 2] },
     fact: { label: 'Fun fact', desc: 'Something new to learn every day', icon: '💡', min: [2, 1], def: [2, 1] },
     countdown: { label: 'Countdown', desc: 'Days left until a date you pick', icon: '⏳', min: [1, 1], def: [2, 1] },
+    weather: { label: 'Weather', desc: 'Today’s weather and the next few days', icon: '🌤️', min: [1, 1], def: [2, 2] },
     carousel: { label: 'Carousel', desc: 'Takes turns showing boxes you pick', icon: '🎠', min: [2, 1], def: [2, 2] }
   };
   var COLS = 6, ROWS = 4; // the home screen grid
@@ -46,8 +47,10 @@
         { id: 'calendar', on: true, x: 0, y: 0, w: 2, h: 4 }, { id: 'todo', on: true, x: 2, y: 0, w: 2, h: 4 },
         { id: 'notes', on: true, x: 4, y: 0, w: 2, h: 3 }, { id: 'fact', on: true, x: 4, y: 3, w: 2, h: 1 },
         { id: 'photos', on: false, x: 0, y: 0, w: 2, h: 2 }, { id: 'countdown', on: false, x: 0, y: 0, w: 2, h: 1 },
+        { id: 'weather', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'carousel', on: false, x: 0, y: 0, w: 2, h: 2 }
       ],
+      weather: { name: '', lat: null, lon: null, unit: /^America\//.test(zoneName()) ? 'F' : 'C' },
       carousel: [],
       calendars: [], calRange: 14, todos: [], notes: [], idleMin: 3, slideSec: 20, guided: false,
       countdown: { label: 'Christmas', date: nextChristmas(), slides: false },
@@ -261,6 +264,11 @@
       box.appendChild(el('div', 'cd-label', ''));
       renderCountdown();
     },
+    weather: function (box) {
+      box.addEventListener('click', openWeather);
+      box.appendChild(el('div', 'wx-body'));
+      renderWeather();
+    },
     carousel: function (box) {
       var items = carouselItems();
       if (!items.length) {
@@ -279,6 +287,89 @@
       showCarouselItem(false);
     }
   };
+
+  // ---------- weather (Open-Meteo: free, no account; the only thing sent is the place's coordinates) ----------
+  var wxData = null;
+  try { wxData = JSON.parse(localStorage.getItem('fd:wx')); } catch (e) { wxData = null; }
+  var WX = { 0: ['☀️', 'Clear'], 1: ['🌤️', 'Mostly clear'], 2: ['⛅', 'Partly cloudy'], 3: ['☁️', 'Cloudy'], 45: ['🌫️', 'Fog'], 48: ['🌫️', 'Fog'],
+    51: ['🌦️', 'Drizzle'], 53: ['🌦️', 'Drizzle'], 55: ['🌦️', 'Drizzle'], 56: ['🌧️', 'Freezing drizzle'], 57: ['🌧️', 'Freezing drizzle'],
+    61: ['🌧️', 'Light rain'], 63: ['🌧️', 'Rain'], 65: ['🌧️', 'Heavy rain'], 66: ['🌧️', 'Freezing rain'], 67: ['🌧️', 'Freezing rain'],
+    71: ['🌨️', 'Light snow'], 73: ['🌨️', 'Snow'], 75: ['❄️', 'Heavy snow'], 77: ['🌨️', 'Snow grains'], 80: ['🌦️', 'Showers'], 81: ['🌧️', 'Showers'],
+    82: ['🌧️', 'Heavy showers'], 85: ['🌨️', 'Snow showers'], 86: ['🌨️', 'Snow showers'], 95: ['⛈️', 'Thunderstorms'], 96: ['⛈️', 'Thunderstorms'], 99: ['⛈️', 'Thunderstorms'] };
+  function wx(code) { return WX[code] || ['🌡️', '']; }
+  function zoneName() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }
+  function refreshWeather() {
+    var w = state.weather;
+    if (w.lat === null) return Promise.resolve();
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + w.lat + '&longitude=' + w.lon +
+      '&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5' +
+      (w.unit === 'F' ? '&temperature_unit=fahrenheit' : '');
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+      wxData = { at: Date.now(), key: w.lat + ',' + w.lon + w.unit, d: d };
+      try { localStorage.setItem('fd:wx', JSON.stringify(wxData)); } catch (e) { /* cache is optional */ }
+      renderWeather();
+    }).catch(function () { renderWeather(); });
+  }
+  function renderWeather() {
+    var body = document.querySelector('.wx-body');
+    if (!body) return;
+    body.innerHTML = '';
+    var w = state.weather;
+    if (w.lat === null) {
+      body.appendChild(el('div', 'wx-icon', '🌤️'));
+      body.appendChild(el('p', 'muted', 'Tap to set your location.'));
+      return;
+    }
+    if (!wxData || wxData.key !== w.lat + ',' + w.lon + w.unit) { body.appendChild(el('p', 'muted', 'Getting the weather for ' + w.name + '…')); return; }
+    var d = wxData.d, now = wx(d.current.weather_code);
+    var top = el('div', 'wx-now');
+    top.appendChild(el('span', 'wx-icon', now[0]));
+    top.appendChild(el('span', 'wx-temp', Math.round(d.current.temperature_2m) + '°'));
+    body.appendChild(top);
+    body.appendChild(el('div', 'wx-desc', now[1] + ' · H ' + Math.round(d.daily.temperature_2m_max[0]) + '° L ' + Math.round(d.daily.temperature_2m_min[0]) + '°'));
+    body.appendChild(el('div', 'wx-place muted', w.name + (Date.now() - wxData.at > 3 * 3600000 ? ' (not updated lately)' : '')));
+    var days = el('div', 'wx-days');
+    for (var i = 1; i < d.daily.time.length; i++) {
+      var p = d.daily.time[i].split('-'), day = el('div', 'wx-day');
+      day.appendChild(el('div', 'muted', new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString([], { weekday: 'short' })));
+      day.appendChild(el('div', 'wx-day-icon', wx(d.daily.weather_code[i])[0]));
+      day.appendChild(el('div', null, Math.round(d.daily.temperature_2m_max[i]) + '° / ' + Math.round(d.daily.temperature_2m_min[i]) + '°'));
+      days.appendChild(day);
+    }
+    body.appendChild(days);
+  }
+  function openWeather() {
+    $('wx-results').innerHTML = '';
+    $('wx-msg').textContent = state.weather.lat === null ? 'No location set yet.' : 'Showing the weather for ' + state.weather.name + '.';
+    $('wx-unit').textContent = state.weather.unit === 'F' ? '°F' : '°C';
+    show($('wx-dialog'));
+  }
+  function searchWeatherPlace() {
+    hide($('wx-dialog'));
+    openTyper('Your city or ZIP code', 'Search', function (text) {
+      openWeather();
+      $('wx-msg').textContent = 'Searching…';
+      fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=' + encodeURIComponent(text))
+        .then(function (r) { return r.json(); }).then(function (d) {
+          var res = d.results || [];
+          $('wx-msg').textContent = res.length ? 'Which one is it?' : 'No places found for “' + text + '”. Try just the city name.';
+          res.forEach(function (r) {
+            var label = r.name + (r.admin1 ? ', ' + r.admin1 : '') + (r.country ? ', ' + r.country : '');
+            var b = el('button', 'add-item', label);
+            b.addEventListener('click', function () {
+              state.weather.name = r.name;
+              state.weather.lat = r.latitude;
+              state.weather.lon = r.longitude;
+              save();
+              hide($('wx-dialog'));
+              renderWeather();
+              refreshWeather();
+            });
+            $('wx-results').appendChild(b);
+          });
+        }).catch(function () { $('wx-msg').textContent = 'Couldn’t search. Check that the frame is on Wi-Fi.'; });
+    });
+  }
 
   // ---------- carousel: one box that takes turns showing other boxes ----------
   var CAROUSEL_SEC = 15, carouselIdx = 0, carouselShownAt = 0, carouselTouched = 0;
@@ -851,6 +942,9 @@
   function renderAgenda() {
     var box = document.querySelector('.agenda');
     if (!box) return;
+    var range = CAL_RANGES[state.calRange] ? state.calRange : 14;
+    var title = document.querySelector('.cal-title');
+    if (title) title.textContent = 'Coming up · ' + CAL_RANGES[range];
     box.innerHTML = '';
     if (!state.calendars.length) {
       box.appendChild(el('p', 'muted', 'No calendar connected yet.'));
@@ -861,9 +955,6 @@
     }
     var now = new Date();
     var from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    var range = CAL_RANGES[state.calRange] ? state.calRange : 14;
-    var title = document.querySelector('.cal-title');
-    if (title) title.textContent = 'Coming up · ' + CAL_RANGES[range];
     var to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + range);
     var items = [];
     state.calendars.forEach(function (cal) {
@@ -1199,7 +1290,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('photo-del-dialog');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('photo-del-dialog');
     if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -1316,6 +1407,15 @@
   });
   on('qr-open', openQr);
   on('photos-manage', openPhotoManager);
+  on('wx-search', searchWeatherPlace);
+  on('wx-unit', function () {
+    state.weather.unit = state.weather.unit === 'F' ? 'C' : 'F';
+    save();
+    this.textContent = state.weather.unit === 'F' ? '°F' : '°C';
+    renderWeather();
+    refreshWeather();
+  });
+  on('wx-close', function () { hide($('wx-dialog')); });
   on('cal-range-close', function () { hide($('cal-range-dialog')); });
   on('carousel-done', function () { hide($('carousel-dialog')); carouselIdx = 0; renderWidgets(); });
   on('photos-more', showMorePhotos);
@@ -1348,6 +1448,8 @@
   setInterval(function () { renderHeader(); applyLook(); }, 60000);
   setInterval(checkIdle, 15000);
   setInterval(refreshCalendars, 15 * 60000);
+  setInterval(refreshWeather, 30 * 60000);
+  refreshWeather();
   setInterval(checkPhoneCalendars, 5000);
   setInterval(tickCarousel, 1000);
   setInterval(nextWidgetPhoto, 30000);

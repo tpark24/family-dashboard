@@ -370,3 +370,19 @@ body.dark .icon-btn { background: var(--card); }
 .add-check { margin-left: auto; font-size: 28px; font-weight: 700; color: var(--accent); min-width: 28px; }
 #carousel-list .add-item { padding: 8px 16px; margin-bottom: 8px; }
 #carousel-list .add-icon { font-size: 28px; }
+/* weather */
+.w-weather { justify-content: center; }
+.wx-body { display: flex; flex-direction: column; min-height: 0; }
+.wx-now { display: flex; align-items: center; }
+.wx-icon { font-size: 64px; line-height: 1; margin-right: 12px; }
+.wx-temp { font-size: 64px; font-weight: 700; line-height: 1; }
+.wx-desc { font-size: 20px; margin-top: 8px; }
+.wx-place { font-size: 16px; margin-top: 2px; }
+.wx-days { display: flex; justify-content: space-between; margin-top: 14px; text-align: center; font-size: 16px; }
+.wx-day-icon { font-size: 28px; margin: 2px 0; }
+.size-small .wx-icon, .size-small .wx-temp { font-size: 40px; }
+.size-small .wx-desc { font-size: 16px; margin-top: 4px; }
+.size-small .wx-days, .size-small .wx-place { display: none; }
+.size-big .wx-icon, .size-big .wx-temp { font-size: 96px; }
+.size-big .wx-days { font-size: 20px; }
+#wx-results .add-item { padding: 12px 16px; font-size: 20px; }

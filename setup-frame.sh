@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One-command setup for a Frameo frame (Android 8.1, RK3326) that already has ADB on.
+# One-command setup for a Frameo frame that already has ADB on (written for Android 8.1 RK3326 and
+# Android 10 Allwinner A133 such as YunQiDeer).
 #
 #   ./setup-frame.sh                         install the dashboard and make it the home screen
 #   ./setup-frame.sh --photos ~/Pictures/Mom also copy a folder of photos onto the frame
@@ -69,7 +70,7 @@ URL="http://127.0.0.1:8765/"
 [ -n "$CAL" ] && URL="${URL}?ics=$(urlencode "$CAL")&calname=$(urlencode "$CAL_NAME")"
 
 say "Starting the dashboard and making it the home screen"
-adb shell "am start -n $PKG/.MainActivity --es url '$URL' --ez home true" >/dev/null
+adb shell "am start -n $PKG/.MainActivity --es url '$URL' --ez home true --ez bootanim_exit true" >/dev/null
 sleep 3
 ok=0
 for _ in 1 2 3; do

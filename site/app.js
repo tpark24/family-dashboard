@@ -262,7 +262,7 @@
       nextWidgetPhoto();
     },
     fact: function (box) {
-      box.appendChild(el('h2', null, '💡 Fun fact'));
+      box.appendChild(el('h2', null, 'Fun fact'));
       box.appendChild(el('p', 'fact-text', ''));
       renderFact();
     },
@@ -279,13 +279,13 @@
     },
     cookbook: function (box) {
       box.addEventListener('click', openCookbook);
-      box.appendChild(el('h2', null, '📖 Cookbook'));
+      box.appendChild(el('h2', null, 'Cookbook'));
       box.appendChild(el('div', 'cb-title'));
       renderCookbookBox();
     },
     sports: function (box) {
       box.addEventListener('click', openSports);
-      box.appendChild(el('h2', null, '🏆 Sports'));
+      box.appendChild(el('h2', null, 'Sports'));
       box.appendChild(el('div', 'sp-body'));
       renderSports();
     },
@@ -293,7 +293,7 @@
       var items = carouselItems();
       if (!items.length) {
         box.classList.add('carousel-empty');
-        box.appendChild(el('h2', null, '🎠 Carousel'));
+        box.appendChild(el('h2', null, 'Carousel'));
         box.appendChild(el('p', 'muted', 'Tap to pick boxes to take turns here.'));
         box.addEventListener('click', openCarouselPicker);
         return;

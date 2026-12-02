@@ -381,8 +381,18 @@ body.dark .icon-btn { background: var(--card); }
 .size-small .wx-icon, .size-small .wx-temp { font-size: 40px; }
 .size-small .wx-desc { font-size: 16px; margin-top: 4px; }
 .size-small .wx-days, .size-small .wx-place { display: none; }
-.size-big .wx-icon, .size-big .wx-temp { font-size: 96px; }
+.size-big .wx-icon, .size-big .wx-temp { font-size: 72px; }
+.wx-roomy .wx-icon, .wx-roomy .wx-temp { font-size: 96px; }
 .size-big .wx-days { font-size: 20px; }
+.size-big .wx-days.wx-compact { font-size: 16px; }
+.wx-day > div { white-space: nowrap; }
+.wx-details { display: flex; flex-wrap: wrap; justify-content: space-between; margin-top: 12px; font-size: 16px; }
+.wx-fact { margin: 2px 12px 2px 0; white-space: nowrap; }
+.wx-hours { display: flex; justify-content: space-between; margin-top: 14px; padding: 10px 0; text-align: center; font-size: 16px;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.wx-rain { font-size: 13px; color: var(--muted); }
+.size-big .wx-body { flex: 1; justify-content: space-around; }
+.size-big .wx-details { font-size: 18px; }
 /* One column wide: stack the icon over the temperature and list the days down the box. */
 .shape-narrow .wx-body { align-items: center; text-align: center; }
 .shape-narrow .wx-now { flex-direction: column; }
@@ -438,3 +448,4 @@ body.dark .icon-btn { background: var(--card); }
 .recipe-num { flex: none; width: 34px; height: 34px; margin-right: 14px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; text-align: center; line-height: 34px; font-size: 18px; }
 .recipe-section { font-weight: 700; padding: 16px 0 4px; }
 .recipe-ingredients li.done, .recipe-step.done { opacity: .4; text-decoration: line-through; }
+.wx-roomy .wx-hours { font-size: 18px; }

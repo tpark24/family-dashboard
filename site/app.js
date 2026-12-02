@@ -318,8 +318,10 @@
     var w = state.weather;
     if (w.lat === null) return Promise.resolve();
     var url = WX_SCHEME + 'api.open-meteo.com/v1/forecast?latitude=' + w.lat + '&longitude=' + w.lon +
-      '&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5' +
-      (w.unit === 'F' ? '&temperature_unit=fahrenheit' : '');
+      '&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m' +
+      '&hourly=temperature_2m,weather_code,precipitation_probability' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset&timezone=auto&forecast_days=8' +
+      (w.unit === 'F' ? '&temperature_unit=fahrenheit&wind_speed_unit=mph' : '');
     return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
       wxData = { at: Date.now(), key: w.lat + ',' + w.lon + w.unit, d: d };
       try { localStorage.setItem('fd:wx', JSON.stringify(wxData)); } catch (e) { /* cache is optional */ }
@@ -347,15 +349,54 @@
     desc.appendChild(el('span', 'nowrap', 'H ' + Math.round(d.daily.temperature_2m_max[0]) + '° L ' + Math.round(d.daily.temperature_2m_min[0]) + '°'));
     main.appendChild(desc);
     main.appendChild(el('div', 'wx-place muted', w.name + (Date.now() - wxData.at > 3 * 3600000 ? ' (not updated lately)' : '')));
-    var days = el('div', 'wx-days');
-    for (var i = 1; i < d.daily.time.length; i++) {
-      var p = d.daily.time[i].split('-'), day = el('div', 'wx-day');
+    // Bigger boxes show more: up to a week of days, a details row, and the next hours.
+    var box = state.widgets.filter(function (x) { return x.id === 'weather' && x.on; })[0] ||
+      state.widgets.filter(function (x) { return x.id === 'carousel'; })[0] || { w: 2, h: 2 };
+    var bw = box.w, bh = box.h, daily = d.daily, cur = d.current, rain = daily.precipitation_probability_max;
+    var nDays = bh === 1 ? bw + 1 : bw === 1 ? (bh >= 4 ? 7 : 4) : bw === 2 ? 4 : bw === 3 ? 5 : 7;
+    if (bh >= 3 && bw >= 2 && cur.apparent_temperature != null) {
+      var wind = state.weather.unit === 'F' ? ' mph' : ' km/h', facts = el('div', 'wx-details');
+      [['Feels', Math.round(cur.apparent_temperature) + '°'], ['Wind', Math.round(cur.wind_speed_10m) + wind],
+        ['Humidity', Math.round(cur.relative_humidity_2m) + '%'], ['Rain', (rain ? Math.round(rain[0]) : 0) + '%'],
+        ['UV', daily.uv_index_max ? Math.round(daily.uv_index_max[0]) : '–'],
+        ['Sunrise', daily.sunrise ? clock(daily.sunrise[0]) : '–'], ['Sunset', daily.sunset ? clock(daily.sunset[0]) : '–']].forEach(function (f) {
+        var c = el('span', 'wx-fact');
+        c.appendChild(el('span', 'muted', f[0] + ' '));
+        c.appendChild(document.createTextNode(f[1]));
+        facts.appendChild(c);
+      });
+      body.appendChild(facts);
+    }
+    if (bh >= 3 && bw >= 2 && d.hourly) {
+      var hours = el('div', 'wx-hours'), from = 0, nowMs = Date.now();
+      while (from < d.hourly.time.length - 1 && localTime(d.hourly.time[from + 1]) <= nowMs) from++;
+      for (var k = from + 1; k <= from + Math.min(12, 2 * bw) && k < d.hourly.time.length; k++) {
+        var hr = el('div', 'wx-hour');
+        hr.appendChild(el('div', 'muted', clock(d.hourly.time[k], true)));
+        hr.appendChild(el('div', 'wx-day-icon', wx(d.hourly.weather_code[k])[0]));
+        hr.appendChild(el('div', null, Math.round(d.hourly.temperature_2m[k]) + '°'));
+        if (d.hourly.precipitation_probability[k] >= 20) hr.appendChild(el('div', 'wx-rain', '💧' + d.hourly.precipitation_probability[k] + '%'));
+        hours.appendChild(hr);
+      }
+      body.appendChild(hours);
+    }
+    body.classList.toggle('wx-roomy', bh >= 4 && bw >= 3);
+    var days = el('div', 'wx-days' + (bw === 2 ? ' wx-compact' : ''));
+    for (var i = 1; i <= nDays && i < daily.time.length; i++) {
+      var p = daily.time[i].split('-'), day = el('div', 'wx-day');
       day.appendChild(el('div', 'muted', new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString([], { weekday: 'short' })));
-      day.appendChild(el('div', 'wx-day-icon', wx(d.daily.weather_code[i])[0]));
-      day.appendChild(el('div', null, Math.round(d.daily.temperature_2m_max[i]) + '° / ' + Math.round(d.daily.temperature_2m_min[i]) + '°'));
+      day.appendChild(el('div', 'wx-day-icon', wx(daily.weather_code[i])[0]));
+      day.appendChild(el('div', null, Math.round(daily.temperature_2m_max[i]) + '° / ' + Math.round(daily.temperature_2m_min[i]) + '°'));
+      if (bh >= 4 && bw >= 3 && rain && rain[i] >= 20) day.appendChild(el('div', 'wx-rain', '💧' + rain[i] + '%'));
       days.appendChild(day);
     }
     body.appendChild(days);
+  }
+  // Open-Meteo times are the place's local time with no zone, e.g. "2026-12-02T17:00".
+  function localTime(t) { var m = t.split(/[-T:]/); return new Date(+m[0], +m[1] - 1, +m[2], +m[3] || 0, +m[4] || 0).getTime(); }
+  function clock(t, hourOnly) {
+    var m = t.split(/[-T:]/), h = +m[3], mins = m[4];
+    return hourOnly ? hourLabel(h) : new Date(2000, 0, 1, h, +mins).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   }
   function openWeather() {
     $('wx-results').innerHTML = '';

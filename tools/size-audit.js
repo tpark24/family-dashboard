@@ -6,11 +6,14 @@ const SHOTS = process.argv[3] === 'shots';
 const now = new Date(); const iso = h => new Date(now.getTime()+h*3600000).toISOString().replace(/:\d\d\.\d+Z/,'Z');
 const ics = h => new Date(now.getTime()+h*3600000).toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
 const ICS = 'BEGIN:VCALENDAR\n' + [[1,'Soccer practice'],[5,'Dinner with the Hendersons at the Italian place downtown'],[26,'Dentist'],[50,'Piano recital'],[75,'Book club'],[100,'Grocery run'],[130,'Christmas party at church fellowship hall'],[170,'Haircut']].map(([h,s])=>'BEGIN:VEVENT\nDTSTART:'+ics(h)+'\nDTEND:'+ics(h+1)+'\nSUMMARY:'+s+'\nEND:VEVENT\n').join('') + 'END:VCALENDAR\n';
-const comp = (h, a, hs, as) => [{homeAway:'home', score:hs, team:{id:h[0], abbreviation:h[1]}}, {homeAway:'away', score:as, team:{id:a[0], abbreviation:a[1]}}];
+const comp = (h, a, hs, as) => [{homeAway:'home', score:hs, team:{id:h[0], abbreviation:h[1], logo:'https://a.espncdn.com/i/teamlogos/x/500/'+h[1]+'.png'}}, {homeAway:'away', score:as, team:{id:a[0], abbreviation:a[1]}}];
 const ev = (h, state, detail, cs) => ({date: iso(h), status:{type:{state, shortDetail:detail}}, competitions:[{competitors:cs, broadcasts:[{names:['ESPN2']}]}]});
 const boards = { 'basketball/nba': {events:[ev(-1,'in','3rd Qtr 10:12',comp(['30','CHA'],['2','BOS'],'101','99'))]}, 'football/nfl': {events:[ev(-3,'post','Final/OT',comp(['29','CAR'],['5','CLE'],'24','17'))]}, 'hockey/nhl': {events:[ev(2,'pre','7:00 PM',comp(['7','CAR'],['1','BOS'],'0','0'))]} };
 const sched = {events:[ev(72,'pre','',comp(['999','UNC'],['228','CLEM'],null,null))]};
-const WXD = {current:{temperature_2m:61,weather_code:0},daily:{time:[0,1,2,3,4].map(d=>new Date(now.getTime()+d*864e5).toISOString().slice(0,10)),weather_code:[0,61,71,95,2],temperature_2m_max:[61,104,33,30,36],temperature_2m_min:[31,-12,25,18,22]}};
+const WXD = (()=>{ const days=[0,1,2,3,4,5,6,7].map(d=>new Date(now.getTime()+d*864e5).toISOString().slice(0,10)); const hrs=[]; const h0=new Date(now); h0.setMinutes(0,0,0); for(let i=-5;i<190;i++){ const t=new Date(h0.getTime()+i*36e5); const pad=n=>String(n).padStart(2,'0'); hrs.push(t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())+'T'+pad(t.getHours())+':00'); }
+  return {current:{temperature_2m:61,weather_code:0,apparent_temperature:58,relative_humidity_2m:44,wind_speed_10m:12},
+  hourly:{time:hrs,temperature_2m:hrs.map((_,i)=>50+i%10),weather_code:hrs.map((_,i)=>[0,2,61,3][i%4]),precipitation_probability:hrs.map((_,i)=>(i*7)%100)},
+  daily:{time:days,weather_code:[0,61,71,95,2,3,45,0],temperature_2m_max:[61,104,33,30,36,40,41,42],temperature_2m_min:[31,-12,25,18,22,20,21,22],precipitation_probability_max:[10,80,60,5,40,0,30,90],uv_index_max:[3,2,1,4,5,2,1,3],sunrise:days.map(d=>d+'T07:12'),sunset:days.map(d=>d+'T17:08')}}; })();
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1280, height: 800 }, timezoneId:'America/New_York' });
@@ -31,7 +34,7 @@ const WXD = {current:{temperature_2m:61,weather_code:0},daily:{time:[0,1,2,3,4].
       sports:[{lg:'nba',id:'30',name:'Hornets'},{lg:'nfl',id:'29',name:'Panthers'},{lg:'nhl',id:'7',name:'Hurricanes'},{lg:'cbb',id:'999',name:'North Carolina'},{lg:'mlb',id:'10',name:'Yankees'}],
       carousel: ci ? [ci] : [] };
     await p.evaluate(s => { localStorage.clear(); localStorage.setItem('fd:v1', JSON.stringify(s)); }, st);
-    await p.goto('http://127.0.0.1:8765/?' + id + w + h); await p.waitForTimeout(700);
+    await p.goto('http://127.0.0.1:8765/?' + id + w + h); if (process.env.EMOJI_INFLATE) await p.addStyleTag({content:'.wx-icon,.wx-day-icon,.sp-icon{line-height:1.3!important}'}); await p.waitForTimeout(700);
     const slides = 1;
     for (let s = 0; s < slides; s++) {
             const res = await p.evaluate(() => {

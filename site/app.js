@@ -7,12 +7,12 @@
   var NOTE_COLORS = ['#fff6d8', '#ffe1e1', '#dff3e4', '#dde9ff', '#efe3ff'];
   // min / def: smallest and starting size, in grid cells [columns, rows]
   var WIDGETS = {
-    calendar: { label: 'Calendar', icon: '📅', min: [2, 2], def: [2, 4] },
-    todo: { label: 'To-do list', icon: '✅', min: [2, 2], def: [2, 4] },
-    notes: { label: 'Notes', icon: '📝', min: [2, 2], def: [2, 3] },
-    photos: { label: 'Photos', icon: '🖼️', min: [1, 1], def: [2, 2] },
-    fact: { label: 'Fun fact', icon: '💡', min: [2, 1], def: [2, 1] },
-    countdown: { label: 'Countdown', icon: '⏳', min: [1, 1], def: [2, 1] }
+    calendar: { label: 'Calendar', desc: 'What’s coming up from your calendars', icon: '📅', min: [2, 2], def: [2, 4] },
+    todo: { label: 'To-do list', desc: 'A checklist you tick off with a tap', icon: '✅', min: [2, 2], def: [2, 4] },
+    notes: { label: 'Notes', desc: 'Sticky notes for messages and reminders', icon: '📝', min: [2, 2], def: [2, 3] },
+    photos: { label: 'Photos', desc: 'A changing photo from the frame', icon: '🖼️', min: [1, 1], def: [2, 2] },
+    fact: { label: 'Fun fact', desc: 'Something new to learn; tap for another', icon: '💡', min: [2, 1], def: [2, 1] },
+    countdown: { label: 'Countdown', desc: 'Days left until a date you pick', icon: '⏳', min: [1, 1], def: [2, 1] }
   };
   var COLS = 6, ROWS = 4; // the home screen grid
   // Light and dark palettes per theme: [bg, card, ink, muted, line, accent]
@@ -286,6 +286,7 @@
       if (editMode) addEditChrome(box, w);
       else builders[w.id](box);
     });
+    if (editMode) renderSteps();
     if (!on.length && !editMode) {
       var empty = el('section', 'widget empty', 'Nothing on the home screen. Tap the tiles button at the top to add boxes.');
       place(empty, { x: 0, y: 0, w: COLS, h: ROWS });
@@ -311,16 +312,26 @@
     document.body.classList.remove('editing');
     renderWidgets();
   }
+  var EDIT_HELP = 'Drag a box to move it. Tap a box to resize it, or tap two boxes to swap them.';
   function renderEditBar() {
-    var tray = $('edit-tray');
-    tray.innerHTML = '';
-    state.widgets.forEach(function (w) {
-      if (w.on) return;
-      var b = el('button', 'chip', '+ ' + WIDGETS[w.id].icon + ' ' + WIDGETS[w.id].label);
-      b.addEventListener('click', function () { addWidget(w); });
-      tray.appendChild(b);
+    $('edit-msg').textContent = EDIT_HELP;
+  }
+  function openAddList() {
+    var list = $('add-list');
+    list.innerHTML = '';
+    var hidden = state.widgets.filter(function (w) { return !w.on; });
+    if (!hidden.length) list.appendChild(el('p', 'muted', 'Everything is already on the screen.'));
+    hidden.forEach(function (w) {
+      var b = el('button', 'add-item');
+      b.appendChild(el('span', 'add-icon', WIDGETS[w.id].icon));
+      var t = el('span', 'add-text');
+      t.appendChild(el('strong', null, WIDGETS[w.id].label));
+      t.appendChild(el('span', 'muted', WIDGETS[w.id].desc));
+      b.appendChild(t);
+      b.addEventListener('click', function () { hide($('add-dialog')); addWidget(w); });
+      list.appendChild(b);
     });
-    $('edit-msg').textContent = 'Drag a box to move it. Tap two boxes to swap them. Drag ◢ to resize.';
+    show($('add-dialog'));
   }
   function addWidget(w) {
     var placed = state.widgets.filter(function (x) { return x.on; }).map(rectOf);
@@ -347,6 +358,33 @@
     var grip = el('div', 'edit-resize', '◢');
     box.appendChild(grip);
     box.addEventListener('pointerdown', function (e) { startDrag(e, box, w, e.target === grip ? 'resize' : 'move'); });
+  }
+  // A tapped box gets big one-cell steps: easier than dragging the corner on the frame's slow screen.
+  function renderSteps() {
+    var wrap = $('edit-steps'), w = selected;
+    wrap.innerHTML = '';
+    $('edit-title').textContent = w ? WIDGETS[w.id].icon + ' ' + WIDGETS[w.id].label + ': ' + w.w + ' × ' + w.h : 'Arranging your home screen';
+    if (!$('edit-msg').getAttribute('data-warn')) $('edit-msg').textContent = w ? 'Change its size, or tap another box to swap them.' : EDIT_HELP;
+    $('edit-msg').removeAttribute('data-warn');
+    if (!w) return;
+    var min = WIDGETS[w.id].min;
+    [['Narrower', -1, 0, w.w <= min[0]], ['Wider', 1, 0, w.w >= COLS],
+     ['Shorter', 0, -1, w.h <= min[1]], ['Taller', 0, 1, w.h >= ROWS]].forEach(function (s) {
+      var b = el('button', 'btn small', s[0]);
+      b.disabled = s[3];
+      b.addEventListener('click', function (e) { e.stopPropagation(); stepSize(w, s[1], s[2]); });
+      wrap.appendChild(b);
+    });
+  }
+  function stepSize(w, dw, dh) {
+    var f = rectOf(w), r = { x: f.x, y: f.y, w: f.w + dw, h: f.h + dh };
+    // Growing at the right or bottom edge grows left or up instead.
+    r.x = Math.max(0, Math.min(r.x, COLS - r.w));
+    r.y = Math.max(0, Math.min(r.y, ROWS - r.h));
+    var result = arrange(w, r, f);
+    if (!result) { $('edit-msg').textContent = 'No room to make ' + WIDGETS[w.id].label + ' bigger. Make another box smaller or remove one (×).'; return; }
+    commit(result);
+    renderWidgets();
   }
   // Cell rects are measured once when a drag starts, so moving a finger only does arithmetic.
   function measureCells() {
@@ -443,6 +481,7 @@
     drag.result = result;
     if (!result) { ghost.className = 'edit-ghost invalid'; return; }
     ghost.className = 'edit-ghost';
+    ghost.textContent = result[w.id].w + ' × ' + result[w.id].h;
     place(ghost, result[w.id]);
   }
   function endDrag(e) {
@@ -461,7 +500,7 @@
       var result = swapResult(selected, w);
       selected = null;
       if (result) commit(result);
-      else $('edit-msg').textContent = 'Those two can’t swap. Make one smaller first.';
+      else { $('edit-msg').textContent = 'Those two can’t swap. Make one smaller first.'; $('edit-msg').setAttribute('data-warn', '1'); }
     } else {
       selected = selected === w ? null : w;
     }
@@ -891,7 +930,7 @@
     { emoji: '✅', title: 'Your to-do list', text: 'Tap “Add something…”. A typing box opens at the top of the screen, above the keyboard. Type, then tap Add. Tap an item to check it off. Tap × to remove it.' },
     { emoji: '📝', title: 'Your notes', text: 'Tap “+ New note” to write one. It opens at the top of the screen so the keyboard never hides your words. Tap a note to read or change it, pick a color, or delete it.' },
     { emoji: '🖼️', title: 'Your photos', text: 'When nobody touches the screen for a few minutes, your photos fill the screen. Tap anywhere to come back. To add photos, anyone on your Wi-Fi can scan a code with their phone camera.', extra: 'photos' },
-    { emoji: '⚙️', title: 'Make it yours', text: 'Tap the tiles button at the top (or hold a finger on any box) to rearrange the home screen: drag a box to move it, tap two boxes to swap them, drag the ◢ corner to resize, or add a photo box or a countdown. Tap ⚙️ for colors, fonts, text size and night mode.' },
+    { emoji: '⚙️', title: 'Make it yours', text: 'Tap the tiles button at the top (or hold a finger on any box) to rearrange the home screen: drag a box to move it, tap a box for Wider/Taller buttons (or drag its ◢ corner) to resize, tap two boxes to swap them, tap + to add a photo box or a countdown. Tap ⚙️ for colors, fonts, text size and night mode.' },
     { emoji: '✋', title: 'If you get stuck', text: 'Hold two fingers still on the screen for 2 seconds to open the frame menu (Wi-Fi, reload). Settings → Reset the dashboard erases everything and shows this tour again.' }
   ];
   var guideStep = 0;
@@ -955,6 +994,8 @@
   on('btn-settings', openSettings);
   on('btn-edit', enterEdit);
   on('edit-done', exitEdit);
+  on('edit-add', openAddList);
+  on('add-close', function () { hide($('add-dialog')); });
   on('arrange-open', enterEdit);
   document.addEventListener('pointermove', function (e) {
     if (drag) { moveDrag(e); return; }

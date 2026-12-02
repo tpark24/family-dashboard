@@ -25,10 +25,11 @@
   <!-- Shown instead of the header while arranging the home screen -->
   <header class="edit-bar">
     <div class="edit-left">
-      <div class="edit-title">Arranging your home screen</div>
+      <div class="edit-title" id="edit-title">Arranging your home screen</div>
       <div class="hint" id="edit-msg"></div>
     </div>
-    <div class="edit-tray" id="edit-tray"></div>
+    <div class="edit-steps" id="edit-steps"></div>
+    <button class="btn ghost" id="edit-add" aria-label="Add a box">+ Add</button>
     <button class="btn" id="edit-done">Done</button>
   </header>
 
@@ -132,6 +133,15 @@
   </div>
 
   <!-- Connect calendar dialog -->
+  <!-- Boxes that can be added to the home screen (edit mode) -->
+  <div id="add-dialog" class="sheet hidden">
+    <div class="sheet-card small">
+      <h2>Add a box</h2>
+      <div id="add-list"></div>
+      <div class="row-right"><button class="btn ghost" id="add-close">Close</button></div>
+    </div>
+  </div>
+
   <div id="cal-dialog" class="sheet hidden">
     <div class="sheet-card small">
       <h2>Connect a calendar</h2>

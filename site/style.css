@@ -56,11 +56,16 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .edit-bar { display: none; }
 body.editing .top { display: none; }
 body.editing .edit-bar { display: flex; }
-.edit-left { flex: none; margin-right: 18px; }
+.edit-left { flex: 0 1 auto; min-width: 0; margin-right: 18px; }
+.edit-bar .btn { white-space: nowrap; }
 .edit-title { font-size: 26px; font-weight: 700; }
-.edit-tray { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; }
-.chip { min-height: 48px; padding: 0 16px; margin: 4px 0 4px 10px; border: 2px dashed var(--accent); border-radius: 24px; background: var(--card); color: var(--ink); font-size: 18px; font-weight: 600; }
+.edit-steps { flex: 1; display: flex; align-items: center; justify-content: flex-end; }
+.edit-steps .btn { margin: 0 0 0 10px; }
 .edit-bar > .btn { margin: 0 0 0 16px; }
+.add-item { display: flex; align-items: center; width: 100%; margin: 0 0 10px; padding: 14px 18px; border: 2px solid var(--line); border-radius: 16px; background: var(--field); color: var(--ink); text-align: left; }
+.add-icon { font-size: 34px; margin-right: 16px; }
+.add-text strong { display: block; font-size: 22px; }
+.add-text .muted { font-size: 17px; }
 .greeting { font-size: 34px; font-weight: 700; font-family: var(--head-font); }
 .widget h2, .sheet-card h2, .guide-card h2, .cd-num { font-family: var(--head-font); }
 .today { color: var(--muted); }
@@ -124,7 +129,8 @@ body.editing .widget.dragging { will-change: transform; z-index: 5; opacity: 0.8
 body.editing .widget.selected { background: var(--accent); }
 body.editing .widget.selected .edit-label { color: #fff; }
 body.editing .widget.swap-target { border-color: var(--ink); border-width: 6px; }
-.edit-ghost { border: 4px solid var(--ink); border-radius: var(--radius); z-index: 4; pointer-events: none; }
+.edit-ghost { border: 4px solid var(--ink); border-radius: var(--radius); z-index: 4; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700; color: var(--ink); }
 .edit-ghost.invalid { display: none; }
 .edit-label { font-size: 24px; font-weight: 700; color: var(--ink); text-align: center; pointer-events: none; }
 .edit-del {
@@ -132,8 +138,8 @@ body.editing .widget.swap-target { border-color: var(--ink); border-width: 6px; 
   background: var(--danger); color: #fff; font-size: 30px; line-height: 1; z-index: 2;
 }
 .edit-resize {
-  position: absolute; right: 0; bottom: 0; width: 64px; height: 64px; border-radius: 16px 0 16px 0;
-  background: var(--accent); color: #fff; font-size: 30px; text-align: center; line-height: 64px; z-index: 2;
+  position: absolute; right: 0; bottom: 0; width: 84px; height: 84px; border-radius: 16px 0 16px 0;
+  background: var(--accent); color: #fff; font-size: 38px; text-align: center; line-height: 84px; z-index: 2;
 }
 .widget-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .widget-head h2 { margin: 0; }

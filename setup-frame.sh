@@ -71,7 +71,7 @@ URL="http://127.0.0.1:8765/"
 [ -n "$CAL" ] && URL="${URL}?ics=$(urlencode "$CAL")&calname=$(urlencode "$CAL_NAME")"
 
 say "Starting the dashboard and making it the home screen"
-adb shell "am start -n $PKG/.MainActivity --es url '$URL' --ez home true --ez bootanim_exit true" >/dev/null
+adb shell "am start -n $PKG/.MainActivity --es url '$URL' --ez home true --ez boot true --ez bootanim_exit true" >/dev/null
 sleep 3
 ok=0
 for _ in 1 2 3; do
@@ -85,7 +85,9 @@ if [ "$ok" = 0 ]; then
 fi
 
 say "Turning off the stock Frameo app"
-adb shell pm disable-user --user 0 "$FRAMEO" || echo "(Frameo not found, skipping)"
+# Android 6 refuses this without root; the dashboard still wins as Home and opens itself at boot.
+adb shell pm disable-user --user 0 "$FRAMEO" 2>&1 | grep -q "new state: disabled" \
+  && echo "Frameo turned off." || echo "Couldn't turn Frameo off (normal on Android 6). The dashboard still opens at boot."
 # The vendor updater could push firmware that undoes this setup.
 adb shell pm disable-user --user 0 android.rockchip.update.service >/dev/null 2>&1 || true
 

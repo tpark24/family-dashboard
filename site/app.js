@@ -450,7 +450,12 @@
   // Same certificate problem as the weather: the frame's old Android doesn't trust ESPN's https.
   var ESPN = (IN_KIOSK ? 'http://' : 'https://') + 'site.api.espn.com/apis/site/v2/sports/';
   var spGames = {}, spNext = {}, spBoards = {}, spTimer = 0;
-  function getJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+  // ESPN leaves out the CORS header on some responses (college team lists especially), so in the
+  // kiosk the frame app fetches them instead of the page.
+  function getJson(url) {
+    return fetch(IN_KIOSK ? '/__page?u=' + encodeURIComponent(url) : url)
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
   function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
   // One game from either the scoreboard or a schedule, seen from team t's side. Score is a string on
   // the scoreboard and an object in schedules.

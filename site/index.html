@@ -144,7 +144,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 34</p>
+        <p class="hint build">Build 35</p>
       </div>
     </div>
   </div>
@@ -355,6 +355,27 @@
         <button class="btn ghost" id="st-add">+ Add a stock</button>
         <button class="btn" id="st-close">Done</button>
       </div>
+    </div>
+  </div>
+
+  <div id="nw-dialog" class="sheet hidden">
+    <div class="sheet-card small">
+      <h2>News</h2>
+      <div id="nw-qr" class="nw-qr hidden">
+        <div id="nw-qr-code" class="qr-code"></div>
+        <div class="nw-qr-text">
+          <p id="nw-qr-title" class="nw-qr-title"></p>
+          <p class="hint">Point a phone's camera at the code to read the full story.</p>
+          <button class="btn ghost small" id="nw-qr-back">Close</button>
+        </div>
+      </div>
+      <p class="hint">Tap a headline to read it on your phone.</p>
+      <div id="nw-list"></div>
+      <h3>Sources</h3>
+      <div id="nw-sources"></div>
+      <div class="row">Scrolling ticker <button class="toggle" id="nw-tape">Off</button></div>
+      <p class="hint">The ticker scrolls when the box is one row tall. Headlines come from each source's free public feed.</p>
+      <div class="row-right"><button class="btn" id="nw-close">Done</button></div>
     </div>
   </div>
 

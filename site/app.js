@@ -17,6 +17,7 @@
     weather: { label: 'Weather', desc: 'Today’s weather and the next few days', icon: '🌤️', min: [1, 1], def: [2, 2] },
     sports: { label: 'Sports', desc: 'Today’s game, live score or next game for your teams', icon: '🏆', min: [2, 1], def: [2, 2] },
     stocks: { label: 'Stocks', desc: 'Prices and today’s change for stocks you pick', icon: '📈', min: [2, 1], def: [2, 2] },
+    news: { label: 'News', desc: 'Latest headlines from news sources you pick', icon: '📰', min: [2, 1], def: [2, 2] },
     cookbook: { label: 'Cookbook', desc: 'Recipes you saved, with search', icon: '📖', min: [2, 1], def: [2, 1] },
     carousel: { label: 'Carousel', desc: 'Takes turns showing boxes you pick', icon: '🎠', min: [2, 1], def: [2, 2] }
   };
@@ -62,11 +63,13 @@
         { id: 'sports', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'cookbook', on: false, x: 0, y: 0, w: 2, h: 1 },
         { id: 'word', on: false, x: 0, y: 0, w: 2, h: 1 },
+        { id: 'news', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'stocks', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'carousel', on: false, x: 0, y: 0, w: 2, h: 2 }
       ],
       cookbook: [],
       stocks: [], stockTape: false, sportsTape: false,
+      news: ['nbc', 'nyt'], newsTopic: '', newsTape: false,
       sports: [],
       weather: { name: '', lat: null, lon: null, unit: /^America\//.test(zoneName()) ? 'F' : 'C' },
       carousel: [],
@@ -311,6 +314,19 @@
         box.appendChild(el('div', 'st-body'));
       }
       renderStocks();
+    },
+    news: function (box) {
+      box.addEventListener('click', openNews);
+      var w = state.widgets.filter(function (x) { return x.id === 'news' && x.on; })[0] ||
+        state.widgets.filter(function (x) { return x.id === 'carousel'; })[0];
+      if (state.newsTape && (!w || w.h === 1)) {
+        box.classList.add('st-tape-box');
+        box.appendChild(el('div', 'st-tape nw-tape'));
+      } else {
+        box.appendChild(el('h2', null, 'News'));
+        box.appendChild(el('div', 'nw-body'));
+      }
+      renderNews();
     },
     cookbook: function (box) {
       box.addEventListener('click', openCookbook);
@@ -654,10 +670,10 @@
   }
   // Show only whole teams: when they don't all fit, take turns a page at a time.
   var spPage = 0;
-  function pageSports() {
-    var body = document.querySelector('.sp-body');
+  function pageSports() { pageRows(document.querySelector('.sp-body'), '.sp-row', spPage); }
+  function pageRows(body, rowSel, n) {
     if (!body) return;
-    var rows = [].slice.call(body.querySelectorAll('.sp-row')), pages = [[]], used = 0;
+    var rows = [].slice.call(body.querySelectorAll(rowSel)), pages = [[]], used = 0;
     rows.forEach(function (r) { r.style.display = ''; });
     rows.forEach(function (r) {
       var h = r.offsetHeight, page = pages[pages.length - 1];
@@ -665,11 +681,170 @@
       page.push(r);
       used += h;
     });
-    var show = pages[spPage % pages.length];
+    var show = pages[n % pages.length];
     rows.forEach(function (r) {
       r.style.display = show.indexOf(r) >= 0 ? '' : 'none';
       r.style.borderTopWidth = r === show[0] ? '0' : '';
     });
+  }
+  // ---------- news: headlines from the sources' public RSS feeds ----------
+  var NEWS = {
+    nbc: ['NBC News', 'https://feeds.nbcnews.com/nbcnews/public/news'],
+    nyt: ['New York Times', 'https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml'],
+    npr: ['NPR', 'https://feeds.npr.org/1001/rss.xml'],
+    bbc: ['BBC News', 'https://feeds.bbci.co.uk/news/rss.xml'],
+    cbs: ['CBS News', 'https://www.cbsnews.com/latest/rss/main'],
+    abc: ['ABC News', 'https://abcnews.go.com/abcnews/topstories'],
+    fox: ['Fox News', 'https://moxie.foxnews.com/google-publisher/latest.xml'],
+    guardian: ['The Guardian', 'https://www.theguardian.com/us-news/rss'],
+    google: ['Google News', 'https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en']
+  };
+  var newsItems = [], nwTimer = 0, nwPage = 0;
+  function googleSearch(q) { return 'https://news.google.com/rss/search?q=' + encodeURIComponent(q) + '&hl=en-US&gl=US&ceid=US:en'; }
+  function refreshNews() {
+    clearTimeout(nwTimer);
+    var feeds = state.news.filter(function (k) { return NEWS[k]; }).map(function (k) { return { name: NEWS[k][0], url: NEWS[k][1] }; });
+    if (state.newsTopic) feeds.push({ name: state.newsTopic, url: googleSearch(state.newsTopic) });
+    var lists = [];
+    Promise.all(feeds.map(function (f, i) {
+      // lists[i] keeps the picked order, so the first source (the main one) leads each turn.
+      return getText(f.url).then(function (xml) { lists[i] = parseFeed(xml, f.name); }).catch(function () { lists[i] = []; });
+    })).then(function () {
+      // Take turns between sources, newest first within each, so a busy feed can't crowd out the others.
+      var mixed = [];
+      for (var i = 0; mixed.length < 40 && lists.some(function (l) { return l && l[i]; }); i++) {
+        lists.forEach(function (l) { if (l[i]) mixed.push(l[i]); });
+      }
+      if (mixed.length || !feeds.length) newsItems = mixed;
+      renderNews();
+      nwTimer = setTimeout(refreshNews, 15 * 60000);
+    });
+  }
+  function getText(url) {
+    return fetch(IN_KIOSK ? '/__page?u=' + encodeURIComponent(url) : url).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    });
+  }
+  function parseFeed(xml, name) {
+    var items = new DOMParser().parseFromString(xml, 'text/xml').getElementsByTagName('item'), out = [];
+    [].forEach.call(items, function (it) {
+      var get = function (tag) { var e = it.getElementsByTagName(tag)[0]; return e ? e.textContent.trim() : ''; };
+      var title = plain(get('title')), src = get('source') || name, at = new Date(get('pubDate'));
+      // Google News puts the outlet's name on the end of each headline.
+      if (get('source') && title.slice(-src.length - 3) === ' - ' + src) title = title.slice(0, -src.length - 3);
+      if (title) out.push({ title: title, link: get('link'), src: src, at: isNaN(at) ? null : at });
+    });
+    out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    return out;
+  }
+  function ago(d) {
+    if (!d) return '';
+    var min = Math.max(0, Math.round((Date.now() - d) / 60000));
+    return min < 1 ? 'just now' : min < 60 ? min + ' min ago' : min < 1440 ? Math.round(min / 60) + ' hr ago' : d.toLocaleDateString([], { weekday: 'short' });
+  }
+  function renderNews() {
+    var tape = document.querySelector('.nw-tape'), body = tape || document.querySelector('.nw-body');
+    if (!body) return;
+    body.innerHTML = '';
+    var none = !state.news.length && !state.newsTopic ? 'Tap to pick news sources.' : !newsItems.length ? 'Getting headlines…' : '';
+    if (none) { body.appendChild(el('p', 'muted' + (tape ? ' st-tape-empty' : ''), none)); return; }
+    if (tape) {
+      var strip = el('div', 'st-strip');
+      for (var copy = 0; copy < 2; copy++) {
+        newsItems.slice(0, 15).forEach(function (n) {
+          var item = el('span', 'st-item');
+          item.appendChild(el('b', 'nw-src', n.src + ' '));
+          item.appendChild(document.createTextNode(n.title));
+          strip.appendChild(item);
+        });
+      }
+      tape.appendChild(strip);
+      setTimeout(function () { tapeSpeed(strip); }, 0);
+      return;
+    }
+    newsItems.forEach(function (n) {
+      var row = el('div', 'nw-row');
+      row.appendChild(el('div', 'nw-title', n.title));
+      row.appendChild(el('div', 'nw-meta muted', n.src + (n.at ? ' · ' + ago(n.at) : '')));
+      body.appendChild(row);
+    });
+    setTimeout(pageNews, 0);
+  }
+  function pageNews() {
+    var body = document.querySelector('.nw-body');
+    pageRows(body, '.nw-row', nwPage);
+    if (!body) return;
+    // A page holds at least one headline; in a small box a long one shrinks until it fits.
+    [].forEach.call(body.querySelectorAll('.nw-row'), function (r) {
+      if (r.style.display === 'none') return;
+      var t = r.querySelector('.nw-title'), size = parseFloat(getComputedStyle(t).fontSize);
+      while (r.offsetHeight > body.clientHeight && size > 11) t.style.fontSize = --size + 'px';
+    });
+  }
+  function openNews() {
+    hide($('nw-qr'));
+    var list = $('nw-list');
+    list.innerHTML = '';
+    if (!newsItems.length) list.appendChild(el('p', 'hint', state.news.length || state.newsTopic ? 'Getting headlines…' : 'Pick a source below.'));
+    newsItems.slice(0, 15).forEach(function (n) {
+      var b = el('button', 'add-item nw-item');
+      var t = el('span', 'add-text');
+      t.appendChild(el('strong', null, n.title));
+      t.appendChild(el('span', 'muted', n.src + (n.at ? ' · ' + ago(n.at) : '')));
+      b.appendChild(t);
+      b.addEventListener('click', function () { showNewsQr(n); });
+      list.appendChild(b);
+    });
+    renderNewsSources();
+    var tape = $('nw-tape');
+    tape.textContent = state.newsTape ? 'On' : 'Off';
+    tape.classList.toggle('on', !!state.newsTape);
+    show($('nw-dialog'));
+  }
+  // The frame can't show the full story, so hand it to a phone.
+  function showNewsQr(n) {
+    if (!n.link) return;
+    var qr = qrcode(0, 'M');
+    qr.addData(n.link);
+    qr.make();
+    $('nw-qr-code').innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+    $('nw-qr-title').textContent = n.title;
+    show($('nw-qr'));
+    $('nw-dialog').querySelector('.sheet-card').scrollTop = 0;
+  }
+  function renderNewsSources() {
+    var box = $('nw-sources');
+    box.innerHTML = '';
+    Object.keys(NEWS).forEach(function (k) {
+      var on = state.news.indexOf(k) >= 0, b = el('button', 'add-item' + (on ? ' picked' : ''));
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.appendChild(el('span', 'grow', NEWS[k][0]));
+      b.appendChild(el('span', 'add-check', on ? '✓' : ''));
+      b.addEventListener('click', function () {
+        var i = state.news.indexOf(k);
+        if (i >= 0) state.news.splice(i, 1); else state.news.push(k);
+        save();
+        renderNewsSources();
+        refreshNews();
+      });
+      box.appendChild(b);
+    });
+    var topic = el('div', 'add-item');
+    topic.appendChild(el('span', 'grow', state.newsTopic ? 'Following “' + state.newsTopic + '” (Google News)' : 'Follow a topic or town'));
+    var btn = el('button', 'btn ghost', state.newsTopic ? '✕' : '+ Add');
+    btn.addEventListener('click', function () {
+      if (state.newsTopic) { state.newsTopic = ''; save(); renderNewsSources(); refreshNews(); return; }
+      hide($('nw-dialog'));
+      openTyper('A topic or town to follow (like Winston-Salem)', 'Follow', function (text) {
+        state.newsTopic = text.trim().slice(0, 60);
+        save();
+        refreshNews();
+        openNews();
+      });
+    });
+    topic.appendChild(btn);
+    box.appendChild(topic);
   }
   function openSports() {
     var list = $('sp-list'), tapeBtn = $('sp-tape');
@@ -791,7 +966,7 @@
     return svg;
   }
   function renderStocks() {
-    var tape = document.querySelector('.st-tape:not(.sp-tape)'), body = document.querySelector('.st-body');
+    var tape = document.querySelector('.st-tape:not(.sp-tape):not(.nw-tape)'), body = document.querySelector('.st-body');
     if (tape) return renderTape(tape);
     if (!body) return;
     body.innerHTML = '';
@@ -2034,7 +2209,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view') || isOpen('cb-dialog') || isOpen('st-dialog');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view') || isOpen('cb-dialog') || isOpen('st-dialog') || isOpen('nw-dialog');
     if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -2170,6 +2345,15 @@
     renderWidgets();
   });
   on('st-close', function () { hide($('st-dialog')); });
+  on('nw-close', function () { hide($('nw-dialog')); });
+  on('nw-qr-back', function () { hide($('nw-qr')); });
+  on('nw-tape', function () {
+    state.newsTape = !state.newsTape;
+    save();
+    this.textContent = state.newsTape ? 'On' : 'Off';
+    this.classList.toggle('on', state.newsTape);
+    renderWidgets();
+  });
   on('st-tape', function () {
     state.stockTape = !state.stockTape;
     save();
@@ -2224,8 +2408,8 @@
 
   applyLook();
   renderHeader();
-  // A web font can arrive after the first layout and widen the greeting; fit it again then.
-  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', renderHeader);
+  // A web font can arrive after the first layout and change how text wraps; fit things again then.
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { renderHeader(); pageSports(); pageStocks(); pageNews(); });
   tickClock();
   renderWidgets();
   refreshCalendars();
@@ -2238,7 +2422,8 @@
   setInterval(refreshWeather, 30 * 60000);
   refreshWeather();
   refreshSports();
-  setInterval(function () { spPage++; pageSports(); stPage++; pageStocks(); }, 8000);
+  setInterval(function () { spPage++; pageSports(); stPage++; pageStocks(); nwPage++; pageNews(); }, 8000);
+  refreshNews();
   refreshStocks();
   setInterval(checkPhoneCalendars, 5000);
   setInterval(tickCarousel, 1000);

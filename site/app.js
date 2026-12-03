@@ -1032,10 +1032,10 @@
     tape.appendChild(strip);
     setTimeout(function () { tapeSpeed(strip); }, 0);
   }
-  // About 70 pixels a second, however many items. 15 steps a second instead of a smooth scroll:
+  // About 100 pixels a second, however many items. 15 steps a second instead of a smooth scroll:
   // the frame's GPU repaints every step, and this halves the processor use (measured 37% → ~20%).
   function tapeSpeed(strip) {
-    var sec = Math.max(10, strip.scrollWidth / 2 / 70);
+    var sec = Math.max(8, strip.scrollWidth / 2 / 100);
     strip.style.animationDuration = sec + 's';
     strip.style.animationTimingFunction = 'steps(' + Math.round(sec * 15) + ')';
   }

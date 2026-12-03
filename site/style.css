@@ -492,7 +492,7 @@ body.dark .icon-btn { background: var(--card); }
 .size-small .st-spark, .shape-narrow .st-spark { display: none; }
 .size-small.w-stocks h2, .shape-wide.w-stocks h2 { font-size: 18px; margin-bottom: 4px; }
 /* one-row scrolling tape */
-.w-stocks.st-tape-box { justify-content: center; padding-left: 0; padding-right: 0; }
+.st-tape-box { justify-content: center; padding-left: 0; padding-right: 0; } /* every ticker (stocks, sports, news) sits in the middle of its box */
 .st-tape { overflow: hidden; white-space: nowrap; }
 /* news */
 .nw-body { flex: 1; min-height: 0; overflow: hidden; }

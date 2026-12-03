@@ -1439,7 +1439,8 @@
       list.appendChild(li);
     });
     var clear = document.querySelector('.todo-clear');
-    if (clear) clear.style.visibility = state.todos.some(function (t) { return t.done; }) ? 'visible' : 'hidden';
+    // Takes no room until something is checked off, so the list gets the space.
+    if (clear) clear.style.display = state.todos.some(function (t) { return t.done; }) ? '' : 'none';
   }
 
   // ---------- notes ----------

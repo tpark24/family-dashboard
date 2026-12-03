@@ -544,17 +544,30 @@ public class MainActivity extends Activity {
       return new WebResourceResponse("text/plain", "utf-8", 400, "Bad Request", headers, null);
     }
     try {
-      HttpURLConnection c = (HttpURLConnection) new URL(target).openConnection();
-      if (c instanceof HttpsURLConnection) ((HttpsURLConnection) c).setSSLSocketFactory(tls());
-      // Some sites refuse requests that don't look like a browser, and Yahoo blocks old Android ones.
-      c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
-      c.setConnectTimeout(15000);
-      c.setReadTimeout(30000);
-      c.setInstanceFollowRedirects(true);
-      int code = c.getResponseCode();
+      HttpURLConnection c = null;
+      int code = 0;
+      // Follow redirects ourselves: HttpURLConnection won't follow http -> https, which short links
+      // and old http:// recipe links need.
+      for (int hop = 0; hop < 6; hop++) {
+        c = (HttpURLConnection) new URL(target).openConnection();
+        if (c instanceof HttpsURLConnection) ((HttpsURLConnection) c).setSSLSocketFactory(tls());
+        // Some sites refuse requests that don't look like a browser, and Yahoo blocks old Android ones.
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
+        c.setRequestProperty("Accept", mime.startsWith("image/") ? "image/*,*/*;q=0.8" : "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+        c.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        c.setInstanceFollowRedirects(false);
+        code = c.getResponseCode();
+        String next = c.getHeaderField("Location");
+        if (code < 300 || code > 399 || next == null) break;
+        target = new URL(new URL(target), next).toString();
+        c.disconnect();
+      }
       if (code != 200) {
         Log.w(TAG, "Fetch for " + mime + " got HTTP " + code);
-        return new WebResourceResponse("text/plain", "utf-8", 502, "Upstream " + code, headers, null);
+        // Pass the site's own status on, so the dashboard can tell "the site said no" from other failures.
+        return new WebResourceResponse("text/plain", "utf-8", code >= 400 ? code : 502, "Upstream " + code, headers, null);
       }
       return new WebResourceResponse(mime, "utf-8", 200, "OK", headers, c.getInputStream());
     } catch (IOException | GeneralSecurityException e) {

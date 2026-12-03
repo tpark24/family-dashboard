@@ -1395,7 +1395,8 @@
     var doc = new DOMParser().parseFromString(html, 'text/html'), r = null;
     [].forEach.call(doc.querySelectorAll('script[type="application/ld+json"]'), function (sc) {
       if (r) return;
-      try { r = findRecipe(JSON.parse(sc.textContent)); } catch (e) { /* a broken block; try the next */ }
+      // Some sites leave raw line breaks inside the JSON strings, which JSON.parse rejects.
+      try { r = findRecipe(JSON.parse(sc.textContent.replace(/[\u0000-\u001f]+/g, ' '))); } catch (e) { /* a broken block; try the next */ }
     });
     if (!r) return null;
     var steps = [];
@@ -1426,14 +1427,18 @@
   function loadRecipe(url) {
     toast('Getting the recipe…');
     fetch('/__page?u=' + encodeURIComponent(url)).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!r.ok) throw r.status;
       return r.text();
     }).then(function (html) {
       var rec = parseRecipe(html, url);
       if (!rec || !rec.ingredients.length) { toast('Couldn’t find a recipe on that page. Try the page with the full recipe.', 9000); return; }
       hide($('recipe-qr-dialog'));
       showRecipe(rec);
-    }).catch(function () { toast('Couldn’t open that page. Some sites block other devices; try another site.', 9000); });
+    }).catch(function (code) {
+      toast(code === 403 || code === 429 || code === 401 || code === 503
+        ? 'That site blocks devices like the frame from reading its pages. Try the same recipe on another site.'
+        : 'Couldn’t open that page. Check the link and the frame’s Wi-Fi, then try again.', 9000);
+    });
   }
   var shownRecipe = null;
   function inCookbook(r) { return state.cookbook.some(function (x) { return x.url === r.url; }); }

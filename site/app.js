@@ -2224,6 +2224,8 @@
 
   applyLook();
   renderHeader();
+  // A web font can arrive after the first layout and widen the greeting; fit it again then.
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', renderHeader);
   tickClock();
   renderWidgets();
   refreshCalendars();

@@ -511,10 +511,14 @@ body.dark .icon-btn { background: var(--card); }
 .nw-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
 .nw-pager { display: flex; align-items: center; }
 .nw-pager #nw-page { margin: 0 14px; }
-.nw-hint { margin: -6px 0 12px; }
+.nw-hint { margin: -6px 0 8px; }
 #nw-sources .grow { flex: 1; }
+/* two columns of sources, so the whole list and Done fit without scrolling */
+#nw-sources { display: flex; flex-wrap: wrap; justify-content: space-between; }
+#nw-sources .add-item { width: calc(50% - 4px); }
+#nw-sources .add-item:last-child { width: 100%; }
 #nw-list .add-item, #nw-sources .add-item { padding: 6px 14px; margin-bottom: 6px; font-size: 17px; }
-#nw-list .add-item { min-height: 70px; } /* 5 to a page, the same height each */
+#nw-list .add-item { min-height: 68px; } /* 5 to a page, the same height each */
 #nw-list .add-text strong { display: block; font-weight: 600; line-height: 1.2; }
 #nw-list .add-text .muted { font-size: 14px; }
 .nw-qr { display: flex; align-items: center; margin-bottom: 14px; padding: 14px; border: 2px solid var(--accent); border-radius: 16px; }

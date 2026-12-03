@@ -726,7 +726,9 @@
       var title = plain(get('title')), src = get('source') || name, at = new Date(get('pubDate'));
       // Google News puts the outlet's name on the end of each headline.
       if (get('source') && title.slice(-src.length - 3) === ' - ' + src) title = title.slice(0, -src.length - 3);
-      if (title) out.push({ title: title, link: get('link'), src: src, at: isNaN(at) ? null : at });
+      var key = get('link') || title;
+      // Some feeds list the same story twice.
+      if (title && !out.some(function (o) { return (o.link || o.title) === key; })) out.push({ title: title, link: get('link'), src: src, at: isNaN(at) ? null : at });
     });
     out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
     return out;

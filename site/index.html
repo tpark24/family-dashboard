@@ -144,7 +144,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 36</p>
+        <p class="hint build">Build 37</p>
       </div>
     </div>
   </div>
@@ -369,13 +369,26 @@
           <button class="btn ghost small" id="nw-qr-back">Close</button>
         </div>
       </div>
-      <p class="hint">Tap a headline to read it on your phone.</p>
-      <div id="nw-list"></div>
-      <h3>Sources</h3>
-      <div id="nw-sources"></div>
-      <div class="row">Scrolling ticker <button class="toggle" id="nw-tape">Off</button></div>
-      <p class="hint">The ticker scrolls when the box is one row tall. Headlines come from each source's free public feed.</p>
-      <div class="row-right"><button class="btn" id="nw-close">Done</button></div>
+      <p class="hint nw-hint">Tap a headline to read it on your phone.</p>
+      <div class="nw-tabs">
+        <button class="btn small" id="nw-tab-heads">Headlines</button>
+        <button class="btn ghost small" id="nw-tab-srcs">Sources</button>
+      </div>
+      <div id="nw-heads">
+        <div id="nw-list"></div>
+      </div>
+      <div id="nw-srcs" class="hidden">
+        <div id="nw-sources"></div>
+        <p class="hint">Headlines come from each source's free public feed.</p>
+      </div>
+      <div class="nw-foot">
+        <span id="nw-pager" class="nw-pager">
+          <button class="btn ghost small" id="nw-prev">‹ Newer</button>
+          <span id="nw-page" class="muted"></span>
+          <button class="btn ghost small" id="nw-next">Older ›</button>
+        </span>
+        <button class="btn" id="nw-close">Done</button>
+      </div>
     </div>
   </div>
 

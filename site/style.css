@@ -505,10 +505,18 @@ body.dark .icon-btn { background: var(--card); }
 .size-small .nw-title, .shape-wide .nw-title { font-size: 16px; }
 .size-small .nw-meta, .shape-wide .nw-meta { font-size: 13px; }
 .w-news.size-small h2, .w-news.shape-wide h2 { font-size: 18px; margin-bottom: 4px; }
-.nw-src { color: var(--accent); margin-right: 6px; }
-#nw-list .add-item, #nw-sources .add-item { padding: 10px 16px; margin-bottom: 8px; font-size: 18px; }
-#nw-list .add-text strong { display: block; font-weight: 600; }
-#nw-list .add-text .muted { font-size: 15px; }
+.nw-tabs { display: flex; margin-bottom: 10px; }
+.nw-tabs .btn { flex: 1; margin-right: 10px; }
+.nw-tabs .btn:last-child { margin-right: 0; }
+.nw-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.nw-pager { display: flex; align-items: center; }
+.nw-pager #nw-page { margin: 0 14px; }
+.nw-hint { margin: -6px 0 12px; }
+#nw-sources .grow { flex: 1; }
+#nw-list .add-item, #nw-sources .add-item { padding: 6px 14px; margin-bottom: 6px; font-size: 17px; }
+#nw-list .add-item { min-height: 70px; } /* 5 to a page, the same height each */
+#nw-list .add-text strong { display: block; font-weight: 600; line-height: 1.2; }
+#nw-list .add-text .muted { font-size: 14px; }
 .nw-qr { display: flex; align-items: center; margin-bottom: 14px; padding: 14px; border: 2px solid var(--accent); border-radius: 16px; }
 .nw-qr.hidden { display: none; }
 .nw-qr .qr-code { width: 200px; height: 200px; flex: none; margin-right: 18px; }

@@ -483,7 +483,7 @@
   };
   // Same certificate problem as the weather: the frame's old Android doesn't trust ESPN's https.
   var ESPN = (IN_KIOSK ? 'http://' : 'https://') + 'site.api.espn.com/apis/site/v2/sports/';
-  var spGames = {}, spNext = {}, spBoards = {}, spTimer = 0;
+  var spGames = {}, spNext = {}, spBoards = {}, spGot = {}, spLive = {}, spTimer = 0;
   // ESPN leaves out the CORS header on some responses (college team lists especially), so in the
   // kiosk the frame app fetches them instead of the page.
   function getJson(url) {
@@ -536,9 +536,12 @@
     var teams = state.sports, now = new Date(), leagues = {};
     if (!teams.length) return;
     teams.forEach(function (t) { leagues[t.lg] = 1; });
-    var jobs = Object.keys(leagues).map(function (lg) {
+    // Scoreboards are big (college ones list every game), so during a live game only that league reloads each minute.
+    var jobs = [];
+    Object.keys(leagues).forEach(function (lg) {
+      if (!spLive[lg] && Date.now() - (spGot[lg] || 0) < 14 * 60000) return;
       var L = LEAGUES[lg];
-      return getJson(ESPN + L[0] + '/scoreboard?limit=400' + L[3]).then(function (d) { spBoards[lg] = d.events || []; }).catch(function () { /* keep the last board */ });
+      jobs.push(getJson(ESPN + L[0] + '/scoreboard?limit=400' + L[3]).then(function (d) { spBoards[lg] = d.events || []; spGot[lg] = Date.now(); }).catch(function () { /* keep the last board */ }));
     });
     teams.forEach(function (t) {
       var k = t.lg + t.id, n = spNext[k];
@@ -554,6 +557,7 @@
     });
     Promise.all(jobs).then(function () {
       var live = false;
+      spLive = {};
       teams.forEach(function (t) {
         var today = null;
         (spBoards[t.lg] || []).forEach(function (ev) {
@@ -561,7 +565,7 @@
           if (g && (sameDay(g.at, new Date()) || g.state === 'in')) today = g;
         });
         spGames[t.lg + t.id] = today;
-        if (today && today.state === 'in') live = true;
+        if (today && today.state === 'in') live = spLive[t.lg] = true;
       });
       renderSports();
       // Live games refresh every minute, otherwise every 15.
@@ -1214,10 +1218,13 @@
   var pressStart = null;
   function cancelPress() { clearTimeout(pressTimer); pressTimer = null; }
 
+  var shownTime = '';
   function tickClock() {
-    var now = new Date();
-    $('top-time').textContent = timeText(now);
-    $('slide-clock').textContent = timeText(now);
+    var t = timeText(new Date());
+    if (t === shownTime) return; // the old WebView re-lays out the page on every text write
+    shownTime = t;
+    $('top-time').textContent = t;
+    $('slide-clock').textContent = t;
   }
 
   function renderTodos() {

@@ -2131,6 +2131,7 @@
   $('cb-list').addEventListener('mousedown', function (e) { e.preventDefault(); });
   setInterval(function () { cbIdx++; renderCookbookBox(); }, 8000);
   on('recipe-qr-close', function () { hide($('recipe-qr-dialog')); });
+  on('recipe-qr-saved', function () { hide($('recipe-qr-dialog')); openCookbook(); });
   on('recipe-close', function () {
     hide($('recipe-view'));
     try { localStorage.removeItem('fd:recipe'); } catch (e) { /* nothing saved */ }

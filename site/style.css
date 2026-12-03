@@ -510,6 +510,7 @@ body.dark .icon-btn { background: var(--card); }
 .nw-tabs .btn:last-child { margin-right: 0; }
 .nw-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
 .nw-pager { display: flex; align-items: center; }
+#nw-close { margin-left: auto; } /* stays bottom-right on both tabs */
 .nw-pager #nw-page { margin: 0 14px; }
 .nw-hint { margin: -6px 0 8px; }
 #nw-sources .grow { flex: 1; }

@@ -477,6 +477,21 @@ public class MainActivity extends Activity {
       return new WebResourceResponse("application/json", "utf-8", 200, "OK", h,
           new ByteArrayInputStream(json.getBytes()));
     }
+    // The dashboard's sound slider: GET reads the media volume, ?v=N sets it (0..max).
+    if (path.equals("/__volume")) {
+      android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+      int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+      String v = u.getQueryParameter("v");
+      if (v != null) {
+        try {
+          am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.max(0, Math.min(max, Integer.parseInt(v))), 0);
+        } catch (NumberFormatException e) { /* ignore a bad value */ }
+      }
+      Map<String, String> h = new HashMap<>();
+      h.put("Cache-Control", "no-cache");
+      String json = "{\"v\":" + am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) + ",\"max\":" + max + "}";
+      return new WebResourceResponse("application/json", "utf-8", 200, "OK", h, new ByteArrayInputStream(json.getBytes()));
+    }
     if (path.equals("/__upload-info")) {
       Map<String, String> h = new HashMap<>();
       h.put("Cache-Control", "no-cache");

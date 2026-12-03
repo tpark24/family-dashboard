@@ -2162,7 +2162,17 @@
     $('set-zoom').value = String(state.zoom);
   }
   function lookChanged() { save(); applyLook(); renderLookSettings(); }
+  // Sound: the frame's media volume, which the timer chime plays at.
+  function loadVolume() {
+    var row = $('vol-row');
+    if (!IN_KIOSK) { row.classList.add('hidden'); return; }
+    fetch('/__volume').then(function (r) { return r.json(); }).then(function (d) {
+      $('set-vol').max = d.max;
+      $('set-vol').value = d.v;
+    }).catch(function () { row.classList.add('hidden'); });
+  }
   function openSettings() {
+    loadVolume();
     $('set-name').value = state.name;
     $('set-idle').value = String(state.idleMin);
     $('set-slide').value = String(state.slideSec);
@@ -2483,6 +2493,8 @@
   });
   on('tm-close', function () { hide($('tm-dialog')); });
   on('tm-alarm-done', stopAlarm);
+  $('set-vol').addEventListener('change', function () { fetch('/__volume?v=' + this.value).then(chime, chime); });
+  on('vol-test', chime);
   on('tm-alarm-again', function () { stopAlarm(); startTimer(state.timer.total); });
   on('nw-tab-srcs', function () { newsTab('srcs'); });
   on('nw-prev', function () { nwListPage--; renderNewsList(); });

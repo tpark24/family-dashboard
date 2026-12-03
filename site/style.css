@@ -571,3 +571,7 @@ body.dark .icon-btn { background: var(--card); }
 .sp-tape-body { display: flex; align-items: center; }
 .sp-tape { flex: 1; }
 .st-item .sp-live { vertical-align: middle; margin-right: 8px; }
+
+/* settings: sound slider */
+.vol-ctl { display: flex; align-items: center; }
+#set-vol { width: 260px; height: 44px; margin-right: 12px; accent-color: var(--accent); }

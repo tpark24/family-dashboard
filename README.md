@@ -52,7 +52,7 @@ On Windows, run the script from Git Bash or WSL.
   move them (boxes in the way swap places), drag the ◢ corner to resize, × to remove, and the
   chips at the top to add. Boxes snap to a 6×4 grid and can never go off screen. Boxes: calendar,
   to-do, notes, photos, fun fact, countdown. The time sits centered at the top.
-- **Customize:** ⚙️ sets the color theme, accent, font, text size and night mode.
+- **Customize:** ⚙️ sets the color theme, accent, font, text size, sound (the frame's speaker volume, with a Test chime) and night mode.
 - **Typing:** every text box opens in the top half of the screen so the keyboard never covers it.
 - **Stuck?** Hold two fingers still on the screen for 2 seconds for the frame menu (Wi-Fi, reload).
 

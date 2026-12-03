@@ -37,7 +37,7 @@ const WXD = (()=>{ const days=[0,1,2,3,4,5,6,7].map(d=>new Date(now.getTime()+d*
       countdown:{label:'Grandma’s 80th birthday', date: new Date(now.getTime()+123*864e5).toISOString().slice(0,10), slides:false},
       weather:{name:'Winston-Salem',lat:36.1,lon:-80.2,unit:'F'},
       sports:[{lg:'nba',id:'30',name:'Hornets'},{lg:'nfl',id:'29',name:'Panthers'},{lg:'nhl',id:'7',name:'Hurricanes'},{lg:'cbb',id:'999',name:'North Carolina'},{lg:'mlb',id:'10',name:'Yankees'}],
-      stocks: [{sym:'AAPL',name:'Apple Inc.'},{sym:'KO',name:'Coca-Cola Company (The)'},{sym:'BRK-B',name:'Berkshire Hathaway Inc. New'},{sym:'MSFT',name:'Microsoft Corporation'}], stockTape: process.env.TAPE === '1',
+      stocks: [{sym:'AAPL',name:'Apple Inc.'},{sym:'KO',name:'Coca-Cola Company (The)'},{sym:'BRK-B',name:'Berkshire Hathaway Inc. New'},{sym:'MSFT',name:'Microsoft Corporation'}], stockTape: process.env.TAPE === '1', sportsTape: process.env.TAPE === '1',
       cookbook: [{name:'The Best Homemade Southern Chicken and Dumplings (Grandma’s Sunday Recipe)', url:'u1', ingredients:['x'], steps:[]}],
       carousel: ci ? [ci] : [] };
     await p.evaluate(s => { localStorage.clear(); localStorage.setItem('fd:v1', JSON.stringify(s)); }, st);

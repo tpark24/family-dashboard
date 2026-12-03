@@ -57,7 +57,7 @@
         { id: 'carousel', on: false, x: 0, y: 0, w: 2, h: 2 }
       ],
       cookbook: [],
-      stocks: [], stockTape: false,
+      stocks: [], stockTape: false, sportsTape: false,
       sports: [],
       weather: { name: '', lat: null, lon: null, unit: /^America\//.test(zoneName()) ? 'F' : 'C' },
       carousel: [],
@@ -302,8 +302,18 @@
     },
     sports: function (box) {
       box.addEventListener('click', openSports);
-      box.appendChild(el('h2', null, 'Sports'));
-      box.appendChild(el('div', 'sp-body'));
+      var w = state.widgets.filter(function (x) { return x.id === 'sports' && x.on; })[0] ||
+        state.widgets.filter(function (x) { return x.id === 'carousel'; })[0];
+      // Off unless turned on; like Stocks, the scrolling tape is only for one-row boxes.
+      if (state.sportsTape && (!w || w.h === 1)) {
+        box.classList.add('st-tape-box');
+        var body = el('div', 'sp-body sp-tape-body');
+        body.appendChild(el('div', 'st-tape sp-tape'));
+        box.appendChild(body);
+      } else {
+        box.appendChild(el('h2', null, 'Sports'));
+        box.appendChild(el('div', 'sp-body'));
+      }
       renderSports();
     },
     carousel: function (box) {
@@ -504,9 +514,15 @@
     var score = function (x) { var v = x.score; return v == null ? '' : typeof v === 'object' ? (v.displayValue || '') : String(v); };
     var tv = (c.broadcasts || []).map(function (b) { return (b.names || [b.media && b.media.shortName]).join('/'); }).filter(Boolean)[0] ||
       ((c.geoBroadcasts || [])[0] && c.geoBroadcasts[0].media && c.geoBroadcasts[0].media.shortName) || '';
+    var side = function (x) {
+      var tm = x.team || {};
+      return { name: tm.shortDisplayName || tm.abbreviation || tm.displayName || '?', abbr: tm.abbreviation || tm.shortDisplayName || '?',
+        logo: logoOf(tm), score: score(x), me: x === me };
+    };
+    var away = me.homeAway === 'home' ? them : me, home = away === me ? them : me;
     return { at: new Date(ev.date), state: st.state || 'pre', detail: st.shortDetail || '',
       home: me.homeAway === 'home', opp: (them.team && (them.team.abbreviation || them.team.shortDisplayName)) || '?',
-      mine: score(me), theirs: score(them), tv: tv };
+      mine: score(me), theirs: score(them), tv: tv, away: side(away), homeTeam: side(home) };
   }
   function refreshSports() {
     clearTimeout(spTimer);
@@ -552,6 +568,8 @@
   function renderSports() {
     var body = document.querySelector('.sp-body');
     if (!body) return;
+    var tape = body.querySelector('.sp-tape');
+    if (tape) body = tape; // tape mode: keep the tape element, fill it instead
     body.innerHTML = '';
     if (!state.sports.length) { body.appendChild(el('p', 'muted', 'Tap to pick your teams.')); return; }
     var rows = state.sports.map(function (t) {
@@ -559,25 +577,58 @@
       return { t: t, g: today || (next && next.game), today: !!today, rank: today ? (today.state === 'in' ? 0 : 1) : next && next.game ? 2 : 3 };
     });
     rows.sort(function (a, b) { return a.rank - b.rank || (a.g && b.g ? a.g.at - b.g.at : 0); });
+    if (tape) return renderSportsTape(tape, rows);
+    // ESPN-app style: the two teams stacked (away on top), scores on the right, game status beside.
     rows.forEach(function (r) {
-      var row = el('div', 'sp-row'), g = r.g, line;
-      row.appendChild(teamIcon(r.t));
-      var text = el('div', 'sp-text');
-      text.appendChild(el('div', 'sp-team', r.t.name));
-      if (!g) line = el('div', 'sp-game muted', spNext[r.t.lg + r.t.id] ? 'No games scheduled' : 'Getting games…');
-      else if (g.state === 'pre') line = el('div', 'sp-game', (g.home ? 'vs ' : '@ ') + g.opp + ' · ' + gameTime(g) + (g.tv ? ' · ' + g.tv : ''));
-      else {
-        var won = +g.mine > +g.theirs, lost = +g.mine < +g.theirs;
-        line = el('div', 'sp-game');
-        if (g.state === 'in') line.appendChild(el('span', 'sp-live', 'LIVE'));
-        else if (won || lost) line.appendChild(el('span', won ? 'sp-win' : 'sp-loss', won ? 'W' : 'L'));
-        line.appendChild(document.createTextNode(g.mine + '–' + g.theirs + ' ' + (g.home ? 'vs ' : '@ ') + g.opp + ' · ' + g.detail));
+      var row = el('div', 'sp-row'), g = r.g, teams = el('div', 'sp-teams'), status = el('div', 'sp-status');
+      var line = function (logo, name, score, cls) {
+        var l = el('div', 'sp-line' + (cls ? ' ' + cls : ''));
+        l.appendChild(teamIcon({ lg: r.t.lg, logo: logo }));
+        l.appendChild(el('span', 'sp-name', name));
+        if (score !== '') l.appendChild(el('span', 'sp-score', score));
+        return l;
+      };
+      if (!g) {
+        teams.appendChild(line(r.t.logo, r.t.name, '', ''));
+        status.appendChild(el('div', 'muted', spNext[r.t.lg + r.t.id] ? 'No games scheduled' : 'Getting games…'));
+        status.appendChild(el('div', 'muted sp-league', LEAGUES[r.t.lg][1]));
+      } else {
+        var scored = g.state !== 'pre', a = +g.away.score, h = +g.homeTeam.score, done = g.state === 'post';
+        teams.appendChild(line(g.away.logo, g.away.name, scored ? g.away.score : '', done && a < h ? 'sp-lost' : ''));
+        teams.appendChild(line(g.homeTeam.logo, g.homeTeam.name, scored ? g.homeTeam.score : '', done && h < a ? 'sp-lost' : ''));
+        if (g.state === 'in') { status.appendChild(el('span', 'sp-live', 'LIVE')); status.appendChild(el('div', null, g.detail)); }
+        else if (done) status.appendChild(el('div', 'sp-final', g.detail || 'Final'));
+        else {
+          status.appendChild(el('div', null, gameTime(g).replace(', ', ' ')));
+          if (g.tv) status.appendChild(el('div', 'muted', g.tv));
+        }
       }
-      text.appendChild(line);
-      row.appendChild(text);
+      row.appendChild(teams);
+      row.appendChild(status);
       body.appendChild(row);
     });
     setTimeout(pageSports, 0); // after the box is on screen and has a height
+  }
+  function renderSportsTape(tape, rows) {
+    tape.innerHTML = '';
+    var strip = el('div', 'st-strip');
+    for (var copy = 0; copy < 2; copy++) {
+      rows.forEach(function (r) {
+        var g = r.g, item = el('span', 'st-item');
+        if (!g) { item.appendChild(el('b', null, r.t.name + ' ')); item.appendChild(el('span', 'muted', 'No games scheduled')); }
+        else if (g.state === 'pre') {
+          item.appendChild(el('b', null, g.away.abbr + ' @ ' + g.homeTeam.abbr + ' '));
+          item.appendChild(document.createTextNode(gameTime(g).replace(', ', ' ') + (g.tv ? ' · ' + g.tv : '')));
+        } else {
+          if (g.state === 'in') item.appendChild(el('span', 'sp-live', 'LIVE'));
+          item.appendChild(el('b', null, g.away.abbr + ' ' + g.away.score + ' – ' + g.homeTeam.abbr + ' ' + g.homeTeam.score + ' '));
+          item.appendChild(el('span', 'muted', g.detail));
+        }
+        strip.appendChild(item);
+      });
+    }
+    tape.appendChild(strip);
+    setTimeout(function () { strip.style.animationDuration = Math.max(10, strip.scrollWidth / 2 / 70) + 's'; }, 0);
   }
   // Show only whole teams: when they don't all fit, take turns a page at a time.
   var spPage = 0;
@@ -599,7 +650,9 @@
     });
   }
   function openSports() {
-    var list = $('sp-list');
+    var list = $('sp-list'), tapeBtn = $('sp-tape');
+    tapeBtn.textContent = state.sportsTape ? 'On' : 'Off';
+    tapeBtn.classList.toggle('on', !!state.sportsTape);
     list.innerHTML = '';
     $('sp-msg').textContent = state.sports.length ? 'Tap ✕ to stop following a team.' : 'You’re not following any teams yet.';
     state.sports.forEach(function (t, i) {
@@ -716,7 +769,7 @@
     return svg;
   }
   function renderStocks() {
-    var tape = document.querySelector('.st-tape'), body = document.querySelector('.st-body');
+    var tape = document.querySelector('.st-tape:not(.sp-tape)'), body = document.querySelector('.st-body');
     if (tape) return renderTape(tape);
     if (!body) return;
     body.innerHTML = '';
@@ -2013,6 +2066,13 @@
   on('wx-close', function () { hide($('wx-dialog')); });
   on('sp-add', pickLeague);
   on('st-add', addStock);
+  on('sp-tape', function () {
+    state.sportsTape = !state.sportsTape;
+    save();
+    this.textContent = state.sportsTape ? 'On' : 'Off';
+    this.classList.toggle('on', state.sportsTape);
+    renderWidgets();
+  });
   on('st-close', function () { hide($('st-dialog')); });
   on('st-tape', function () {
     state.stockTape = !state.stockTape;

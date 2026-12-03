@@ -173,21 +173,21 @@ body.editing .widget.swap-target { border-color: var(--ink); border-width: 6px; 
 .agenda-title small { display: block; color: var(--muted); font-size: 17px; }
 
 .todo-add {
-  height: 56px; margin: 4px 0 8px; padding: 0 16px; text-align: left; flex: none;
+  height: 50px; margin: 4px 0 8px; padding: 0 16px; text-align: left; flex: none; font-size: 18px;
   border: 2px dashed var(--line); border-radius: 16px; background: transparent; color: var(--muted);
 }
-.todo-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; }
-.todo-list li { display: flex; align-items: center; min-height: 60px; border-bottom: 1px solid var(--line); }
+.todo-list { list-style: none; margin: 0; padding: 0; font-size: 18px; overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; }
+.todo-list li { display: flex; align-items: center; min-height: 52px; border-bottom: 1px solid var(--line); }
 .todo-list li.muted { border: 0; }
 .check {
-  width: 44px; height: 44px; flex: none; margin-right: 14px;
+  width: 44px; height: 44px; flex: none; margin-right: 12px;
   border: 3px solid var(--line); border-radius: 50%; background: var(--field);
   color: #fff; font-weight: 700;
 }
 .done .check { background: var(--done); border-color: var(--done); }
-.todo-text { flex: 1; min-width: 0; padding: 12px 0; word-wrap: break-word; }
+.todo-text { flex: 1; min-width: 0; padding: 9px 0; word-wrap: break-word; }
 .done .todo-text { color: var(--muted); text-decoration: line-through; }
-.del { width: 56px; height: 56px; flex: none; border: 0; background: none; color: var(--muted); font-size: 34px; }
+.del { width: 56px; height: 52px; flex: none; border: 0; background: none; color: var(--muted); font-size: 30px; }
 .todo-clear { align-self: flex-start; margin-top: 8px; }
 
 /* notes */

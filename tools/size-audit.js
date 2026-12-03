@@ -30,7 +30,7 @@ const WXD = (()=>{ const days=[0,1,2,3,4,5,6,7].map(d=>new Date(now.getTime()+d*
     r.fulfill({ contentType:'text/html', body: JSON.stringify(!m ? {} : m[2]==='scoreboard' ? (boards[m[1]]||{events:[]}) : m[1].includes('college') ? sched : {events:[]}) }); });
   const bad = []; await p.goto('http://127.0.0.1:8765/');
   for (const id of ONLY) for (let w = MIN[id][0]; w <= 6; w++) for (let h = MIN[id][1]; h <= 4; h++) for (const ci of (id==='carousel' ? (process.env.CI_ITEMS||'weather,sports,fact,countdown,todo,calendar,notes,photos,cookbook,stocks').split(',') : [''])) {
-    const st = { name:'Mom', guided:true, widgets: Object.keys(MIN).map(k => k===id ? {id:k,on:true,x:0,y:0,w,h} : {id:k,on:false,x:0,y:0,w:1,h:1}),
+    const st = { name:'Mom', guided:true, font: process.env.FONT || 'classic', widgets: Object.keys(MIN).map(k => k===id ? {id:k,on:true,x:0,y:0,w,h} : {id:k,on:false,x:0,y:0,w:1,h:1}),
       calendars:[{name:'Family', url:'https://example.test/fam.ics', color:'#4a74c9'}],
       todos: ['Pick up dry cleaning','Call Grandma about Christmas dinner plans this year','Buy wrapping paper','Water plants','Return library books','Mail cards'].map((t,i)=>({id:'t'+i,text:t,done:i===3})),
       notes: ['Back by 6!','Remember the dog’s vet appointment is moved to Thursday at 4:30 PM','Love you ❤️','Leftovers in fridge'].map((t,i)=>({id:'n'+i,text:t,color:'#fff6d8',at:i})),

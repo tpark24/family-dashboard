@@ -6,6 +6,19 @@
 @font-face { font-family: Lora; font-weight: 700; src: url(fonts/lora-latin-700-normal.woff2) format("woff2"); }
 @font-face { font-family: Caveat; font-weight: 400; src: url(fonts/caveat-latin-400-normal.woff2) format("woff2"); }
 @font-face { font-family: Caveat; font-weight: 700; src: url(fonts/caveat-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; src: url(fonts/inter-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Quicksand"; font-weight: 400; src: url(fonts/quicksand-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Quicksand"; font-weight: 700; src: url(fonts/quicksand-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Merriweather"; font-weight: 400; src: url(fonts/merriweather-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Merriweather"; font-weight: 700; src: url(fonts/merriweather-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Playfair Display"; font-weight: 400; src: url(fonts/playfair-display-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Playfair Display"; font-weight: 700; src: url(fonts/playfair-display-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Dancing Script"; font-weight: 400; src: url(fonts/dancing-script-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Dancing Script"; font-weight: 700; src: url(fonts/dancing-script-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Patrick Hand"; font-weight: 400; src: url(fonts/patrick-hand-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Oswald"; font-weight: 400; src: url(fonts/oswald-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Oswald"; font-weight: 700; src: url(fonts/oswald-latin-700-normal.woff2) format("woff2"); }
 
 /* Colors and fonts are set from Settings by app.js; these are the defaults. */
 :root {
@@ -31,6 +44,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font);
+  line-height: 1.2; /* same row heights whichever font is picked */
   font-size: 22px;
   overflow: hidden;
   -webkit-user-select: none;
@@ -423,6 +437,8 @@ body.dark .icon-btn { background: var(--card); }
 .sp-win { background: #3f8f6b; }
 .sp-loss { background: var(--muted); }
 .size-small .sp-row { padding: 2px 0; }
+.shape-wide .sp-row { padding: 2px 0; }
+.size-small .sp-line, .shape-wide .sp-line { padding: 0; }
 .size-small.w-sports h2 { font-size: 18px; margin-bottom: 4px; }
 #sp-list .add-item { padding: 10px 16px; font-size: 20px; }
 .sp-picked .grow { flex: 1; }

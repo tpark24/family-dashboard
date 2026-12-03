@@ -34,7 +34,14 @@
     classic: { body: '-apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif', head: '' },
     rounded: { body: 'Nunito, sans-serif', head: '' },
     elegant: { body: 'Lora, Georgia, serif', head: '' },
-    handwritten: { body: 'Nunito, sans-serif', head: 'Caveat, cursive' }
+    handwritten: { body: 'Nunito, sans-serif', head: 'Caveat, cursive' },
+    modern: { body: 'Inter, sans-serif', head: '' },
+    friendly: { body: 'Quicksand, sans-serif', head: '' },
+    storybook: { body: 'Merriweather, Georgia, serif', head: '' },
+    fancy: { body: 'Lora, Georgia, serif', head: '"Playfair Display", Georgia, serif' },
+    script: { body: 'Quicksand, sans-serif', head: '"Dancing Script", cursive' },
+    marker: { body: '"Patrick Hand", sans-serif', head: '' },
+    bold: { body: 'Inter, sans-serif', head: 'Oswald, sans-serif' }
   };
   var IN_KIOSK = location.host === '127.0.0.1:8765';
 

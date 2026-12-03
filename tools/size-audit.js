@@ -1,6 +1,6 @@
 // Renders every box at every grid size it allows and reports clipped or overflowing content.
 const { chromium } = require('playwright');
-const MIN = { calendar:[2,2], todo:[2,2], notes:[2,2], photos:[1,1], fact:[2,1], word:[2,1], news:[2,1], countdown:[1,1], weather:[1,1], sports:[2,1], cookbook:[2,1], stocks:[2,1], carousel:[2,1] };
+const MIN = { calendar:[2,2], todo:[2,2], notes:[2,2], photos:[1,1], fact:[2,1], word:[2,1], news:[2,1], timer:[2,1], countdown:[1,1], weather:[1,1], sports:[2,1], cookbook:[2,1], stocks:[2,1], carousel:[2,1] };
 const ONLY = process.argv[2] ? process.argv[2].split(',') : Object.keys(MIN);
 const SHOTS = process.argv[3] === 'shots';
 const now = new Date(); const iso = h => new Date(now.getTime()+h*3600000).toISOString().replace(/:\d\d\.\d+Z/,'Z');
@@ -33,7 +33,7 @@ const WXD = (()=>{ const days=[0,1,2,3,4,5,6,7].map(d=>new Date(now.getTime()+d*
     const m = u.match(/sports\/(\w+\/[\w-]+)\/(scoreboard|teams\/(\d+)\/schedule)/);
     r.fulfill({ contentType:'text/html', body: JSON.stringify(!m ? {} : m[2]==='scoreboard' ? (boards[m[1]]||{events:[]}) : m[1].includes('college') ? sched : {events:[]}) }); });
   const bad = []; await p.goto('http://127.0.0.1:8765/');
-  for (const id of ONLY) for (let w = MIN[id][0]; w <= 6; w++) for (let h = MIN[id][1]; h <= 4; h++) for (const ci of (id==='carousel' ? (process.env.CI_ITEMS||'weather,sports,fact,word,news,countdown,todo,calendar,notes,photos,cookbook,stocks').split(',') : [''])) {
+  for (const id of ONLY) for (let w = MIN[id][0]; w <= 6; w++) for (let h = MIN[id][1]; h <= 4; h++) for (const ci of (id==='carousel' ? (process.env.CI_ITEMS||'weather,sports,fact,word,news,timer,countdown,todo,calendar,notes,photos,cookbook,stocks').split(',') : [''])) {
     const st = { name:'Mom', guided:true, font: process.env.FONT || 'classic', widgets: Object.keys(MIN).map(k => k===id ? {id:k,on:true,x:0,y:0,w,h} : {id:k,on:false,x:0,y:0,w:1,h:1}),
       calendars:[{name:'Family', url:'https://example.test/fam.ics', color:'#4a74c9'}],
       todos: ['Pick up dry cleaning','Call Grandma about Christmas dinner plans this year','Buy wrapping paper','Water plants','Return library books','Mail cards'].map((t,i)=>({id:'t'+i,text:t,done:i===3})),
@@ -41,7 +41,7 @@ const WXD = (()=>{ const days=[0,1,2,3,4,5,6,7].map(d=>new Date(now.getTime()+d*
       countdown:{label:'Grandma’s 80th birthday', date: new Date(now.getTime()+123*864e5).toISOString().slice(0,10), slides:false},
       weather:{name:'Winston-Salem',lat:36.1,lon:-80.2,unit:'F'},
       sports:[{lg:'nba',id:'30',name:'Hornets'},{lg:'nfl',id:'29',name:'Panthers'},{lg:'nhl',id:'7',name:'Hurricanes'},{lg:'cbb',id:'999',name:'North Carolina'},{lg:'mlb',id:'10',name:'Yankees'}],
-      stocks: [{sym:'AAPL',name:'Apple Inc.'},{sym:'KO',name:'Coca-Cola Company (The)'},{sym:'BRK-B',name:'Berkshire Hathaway Inc. New'},{sym:'MSFT',name:'Microsoft Corporation'}], stockTape: process.env.TAPE === '1', sportsTape: process.env.TAPE === '1', newsTape: process.env.TAPE === '1', news:['nbc','nyt'],
+      stocks: [{sym:'AAPL',name:'Apple Inc.'},{sym:'KO',name:'Coca-Cola Company (The)'},{sym:'BRK-B',name:'Berkshire Hathaway Inc. New'},{sym:'MSFT',name:'Microsoft Corporation'}], stockTape: process.env.TAPE === '1', sportsTape: process.env.TAPE === '1', newsTape: process.env.TAPE === '1', news:['nbc','nyt'], timer: process.env.TIMER ? { end: null, left: +process.env.TIMER, total: +process.env.TIMER } : { end: null, left: null, total: 0 },
       cookbook: [{name:'The Best Homemade Southern Chicken and Dumplings (Grandma’s Sunday Recipe)', url:'u1', ingredients:['x'], steps:[]}],
       carousel: ci ? [ci] : [] };
     await p.evaluate(s => { localStorage.clear(); localStorage.setItem('fd:v1', JSON.stringify(s)); }, st);

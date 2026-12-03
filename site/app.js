@@ -13,6 +13,7 @@
     photos: { label: 'Photos', desc: 'A changing photo from the frame', icon: '🖼️', min: [1, 1], def: [2, 2] },
     fact: { label: 'Fun fact', desc: 'Something new to learn every day', icon: '💡', min: [2, 1], def: [2, 1] },
     word: { label: 'Word of the day', desc: 'A new word and what it means, every day', icon: '🔤', min: [2, 1], def: [2, 1] },
+    timer: { label: 'Timer', desc: 'A kitchen timer with a chime', icon: '⏲️', min: [2, 1], def: [2, 1] },
     countdown: { label: 'Countdown', desc: 'Days left until a date you pick', icon: '⏳', min: [1, 1], def: [2, 1] },
     weather: { label: 'Weather', desc: 'Today’s weather and the next few days', icon: '🌤️', min: [1, 1], def: [2, 2] },
     sports: { label: 'Sports', desc: 'Today’s game, live score or next game for your teams', icon: '🏆', min: [2, 1], def: [2, 2] },
@@ -64,12 +65,15 @@
         { id: 'cookbook', on: false, x: 0, y: 0, w: 2, h: 1 },
         { id: 'word', on: false, x: 0, y: 0, w: 2, h: 1 },
         { id: 'news', on: false, x: 0, y: 0, w: 2, h: 2 },
+        { id: 'timer', on: false, x: 0, y: 0, w: 2, h: 1 },
         { id: 'stocks', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'carousel', on: false, x: 0, y: 0, w: 2, h: 2 }
       ],
       cookbook: [],
       stocks: [], stockTape: false, sportsTape: false,
       news: ['nbc', 'nyt'], newsTopic: '',
+      // end: when a running timer rings (ms); left: what's left while paused (ms); total: what was set.
+      timer: { end: null, left: null, total: 0 },
       sports: [],
       weather: { name: '', lat: null, lon: null, unit: /^America\//.test(zoneName()) ? 'F' : 'C' },
       carousel: [],
@@ -289,6 +293,19 @@
       box.appendChild(el('h2', null, 'Word of the day'));
       box.appendChild(el('div', 'wd-body'));
       renderWord();
+    },
+    timer: function (box) {
+      box.addEventListener('click', openTimer);
+      box.appendChild(el('h2', 'tm-head', 'Timer'));
+      box.appendChild(el('div', 'tm-time'));
+      var row = el('div', 'tm-buttons');
+      var pause = el('button', 'btn small tm-pause', 'Pause'), cancel = el('button', 'btn ghost small tm-cancel', 'Cancel');
+      pause.addEventListener('click', function (e) { e.stopPropagation(); pauseTimer(); });
+      cancel.addEventListener('click', function (e) { e.stopPropagation(); cancelTimer(); });
+      row.appendChild(pause);
+      row.appendChild(cancel);
+      box.appendChild(row);
+      renderTimer();
     },
     countdown: function (box) {
       box.addEventListener('click', openCountdown);
@@ -1792,6 +1809,114 @@
     b.textContent = state.countdown.slides ? 'On' : 'Off';
     b.classList.toggle('on', !!state.countdown.slides);
   }
+  // ---------- timer ----------
+  // It counts to an end time rather than counting ticks, so it stays right through reloads and busy moments.
+  function timerLeft() {
+    var t = state.timer;
+    return t.end ? Math.max(0, t.end - Date.now()) : t.left;
+  }
+  function clockText(ms) {
+    var sec = Math.ceil(ms / 1000), h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s2 = sec % 60;
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    return h ? h + ':' + pad(m) + ':' + pad(s2) : m + ':' + pad(s2);
+  }
+  var shownTimer = '';
+  function renderTimer() {
+    var box = document.querySelector('.tm-time');
+    if (!box) return;
+    var left = timerLeft(), on = left != null, paused = on && !state.timer.end;
+    var text = on ? clockText(left) : 'Tap to set';
+    if (text + paused === shownTimer && box.textContent) return; // the old WebView re-lays out the page on every write
+    var grew = text.length !== (shownTimer.length - String(paused).length);
+    shownTimer = text + paused;
+    box.textContent = text;
+    box.classList.toggle('tm-idle', !on);
+    if (grew) { // shrink "1:30:00" to fit a narrow box; only when the digit count changes
+      box.style.fontSize = '';
+      for (var size = parseFloat(getComputedStyle(box).fontSize); box.scrollWidth > box.clientWidth && size > 20; size -= 4) box.style.fontSize = size - 4 + 'px';
+    }
+    var head = document.querySelector('.tm-head');
+    head.textContent = paused ? 'Timer · Paused' : 'Timer';
+    document.querySelector('.tm-buttons').classList.toggle('hidden', !on);
+    document.querySelector('.tm-pause').textContent = paused ? 'Resume' : 'Pause';
+  }
+  function startTimer(ms) {
+    state.timer = { end: Date.now() + ms, left: null, total: ms };
+    save();
+    shownTimer = '';
+    renderTimer();
+  }
+  function pauseTimer() {
+    var t = state.timer;
+    if (t.end) { t.left = Math.max(0, t.end - Date.now()); t.end = null; } else if (t.left != null) { t.end = Date.now() + t.left; t.left = null; }
+    save();
+    renderTimer();
+  }
+  function cancelTimer() {
+    state.timer = { end: null, left: null, total: state.timer.total };
+    save();
+    renderTimer();
+  }
+  function tickTimer() {
+    var t = state.timer;
+    if (t.end && Date.now() >= t.end) {
+      // A timer that ran out long ago (say the frame was off) isn't worth ringing for.
+      var late = Date.now() - t.end > 10 * 60000;
+      cancelTimer();
+      if (!late) ringTimer();
+    }
+    if (t.end || t.left != null) renderTimer();
+  }
+  var tmParts = { h: 0, m: 5, s: 0 };
+  function openTimer() {
+    var t = state.timer.total || 300000;
+    tmParts = { h: Math.floor(t / 3600000), m: Math.floor(t % 3600000 / 60000), s: Math.floor(t % 60000 / 1000) };
+    renderTimerPicker();
+    show($('tm-dialog'));
+  }
+  function renderTimerPicker() {
+    ['h', 'm', 's'].forEach(function (k) { $('tm-' + k).textContent = (k === 'h' ? '' : tmParts[k] < 10 ? '0' : '') + tmParts[k]; });
+    $('tm-start').disabled = !(tmParts.h || tmParts.m || tmParts.s);
+  }
+  function stepTimer(k, d) {
+    var max = k === 'h' ? 23 : 59;
+    tmParts[k] = (tmParts[k] + d + max + 1) % (max + 1);
+    renderTimerPicker();
+  }
+  // Time's up: a pop-up over everything and a chime every 2 seconds until it's closed.
+  var chimeTimer = 0, audio = null;
+  function chime() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      var now = audio.currentTime;
+      [[880, 0], [1320, 0.18], [1760, 0.36]].forEach(function (n) {
+        var o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'sine';
+        o.frequency.value = n[0];
+        g.gain.setValueAtTime(0.0001, now + n[1]);
+        g.gain.exponentialRampToValueAtTime(0.6, now + n[1] + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + n[1] + 1.1);
+        o.connect(g);
+        g.connect(audio.destination);
+        o.start(now + n[1]);
+        o.stop(now + n[1] + 1.2);
+      });
+    } catch (e) { /* no sound on this device; the pop-up still shows */ }
+  }
+  function ringTimer() {
+    if (isOpen('slideshow')) stopSlideshow();
+    var total = state.timer.total;
+    $('tm-alarm-what').textContent = total ? clockText(total) + ' timer' : '';
+    show($('tm-alarm'));
+    clearInterval(chimeTimer);
+    chime();
+    chimeTimer = setInterval(chime, 2000);
+  }
+  function stopAlarm() {
+    clearInterval(chimeTimer);
+    hide($('tm-alarm'));
+    lastTouch = Date.now();
+  }
   function openCountdown() {
     $('cd-label').value = state.countdown.label;
     $('cd-date').value = state.countdown.date;
@@ -2206,7 +2331,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view') || isOpen('cb-dialog') || isOpen('st-dialog') || isOpen('nw-dialog');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view') || isOpen('cb-dialog') || isOpen('st-dialog') || isOpen('nw-dialog') || isOpen('tm-dialog') || isOpen('tm-alarm');
     if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -2345,6 +2470,20 @@
   on('nw-close', function () { hide($('nw-dialog')); });
   on('nw-qr-back', function () { hide($('nw-qr')); });
   on('nw-tab-heads', function () { newsTab('heads'); });
+  ['h', 'm', 's'].forEach(function (k) {
+    on('tm-' + k + '-up', function () { stepTimer(k, k === 's' ? 5 : 1); });
+    on('tm-' + k + '-down', function () { stepTimer(k, k === 's' ? -5 : -1); });
+  });
+  [].forEach.call(document.querySelectorAll('[data-min]'), function (b) {
+    b.addEventListener('click', function () { var m = +b.getAttribute('data-min'); tmParts = { h: Math.floor(m / 60), m: m % 60, s: 0 }; renderTimerPicker(); });
+  });
+  on('tm-start', function () {
+    hide($('tm-dialog'));
+    startTimer(((tmParts.h * 60 + tmParts.m) * 60 + tmParts.s) * 1000);
+  });
+  on('tm-close', function () { hide($('tm-dialog')); });
+  on('tm-alarm-done', stopAlarm);
+  on('tm-alarm-again', function () { stopAlarm(); startTimer(state.timer.total); });
   on('nw-tab-srcs', function () { newsTab('srcs'); });
   on('nw-prev', function () { nwListPage--; renderNewsList(); });
   on('nw-next', function () { nwListPage++; renderNewsList(); });
@@ -2409,7 +2548,7 @@
   refreshCalendars();
   if (!state.guided) openGuide();
 
-  setInterval(tickClock, 1000);
+  setInterval(function () { tickClock(); tickTimer(); }, 1000);
   setInterval(function () { renderHeader(); applyLook(); }, 60000);
   setInterval(checkIdle, 15000);
   setInterval(refreshCalendars, 15 * 60000);

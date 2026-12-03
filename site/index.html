@@ -144,7 +144,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 41</p>
+        <p class="hint build">Build 42</p>
       </div>
     </div>
   </div>
@@ -354,6 +354,41 @@
       <div class="row-right">
         <button class="btn ghost" id="st-add">+ Add a stock</button>
         <button class="btn" id="st-close">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tm-dialog" class="sheet hidden">
+    <div class="sheet-card small">
+      <h2>Timer</h2>
+      <div class="tm-presets">
+        <button class="btn ghost small" data-min="1">1 min</button>
+        <button class="btn ghost small" data-min="5">5 min</button>
+        <button class="btn ghost small" data-min="10">10 min</button>
+        <button class="btn ghost small" data-min="15">15 min</button>
+        <button class="btn ghost small" data-min="30">30 min</button>
+        <button class="btn ghost small" data-min="60">1 hour</button>
+      </div>
+      <div class="tm-picker">
+        <div class="tm-part"><button class="btn ghost" id="tm-h-up" aria-label="More hours">▲</button><span id="tm-h" class="tm-num"></span><button class="btn ghost" id="tm-h-down" aria-label="Fewer hours">▼</button><span class="muted">hours</span></div>
+        <div class="tm-part"><button class="btn ghost" id="tm-m-up" aria-label="More minutes">▲</button><span id="tm-m" class="tm-num"></span><button class="btn ghost" id="tm-m-down" aria-label="Fewer minutes">▼</button><span class="muted">minutes</span></div>
+        <div class="tm-part"><button class="btn ghost" id="tm-s-up" aria-label="More seconds">▲</button><span id="tm-s" class="tm-num"></span><button class="btn ghost" id="tm-s-down" aria-label="Fewer seconds">▼</button><span class="muted">seconds</span></div>
+      </div>
+      <div class="row-right">
+        <button class="btn ghost" id="tm-close">Cancel</button>
+        <button class="btn" id="tm-start">Start</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tm-alarm" class="sheet hidden">
+    <div class="sheet-card small tm-alarm-card">
+      <div class="tm-alarm-icon">⏰</div>
+      <h2>Time's up!</h2>
+      <p class="muted" id="tm-alarm-what"></p>
+      <div class="tm-alarm-buttons">
+        <button class="btn ghost" id="tm-alarm-again">Start again</button>
+        <button class="btn" id="tm-alarm-done">Done</button>
       </div>
     </div>
   </div>

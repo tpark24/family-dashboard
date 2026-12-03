@@ -211,6 +211,31 @@ body.editing .widget.swap-target { border-color: var(--ink); border-width: 6px; 
 .fact-text { flex: 1; margin: 0; font-size: 22px; line-height: 1.4; overflow: hidden; }
 .size-small .fact-text { font-size: 17px; line-height: 1.3; }
 .size-big .fact-text { font-size: 30px; }
+/* timer */
+.w-timer { justify-content: center; text-align: center; }
+.tm-time { white-space: nowrap; font-size: 64px; font-weight: 700; line-height: 1.1; color: var(--accent); font-family: var(--head-font); }
+.tm-time.tm-idle { font-size: 22px; font-weight: 400; color: var(--muted); font-family: var(--font); margin: 6px 0; }
+.size-big .tm-time { font-size: 110px; }
+.size-small .tm-time, .shape-wide .tm-time { font-size: 44px; }
+.size-small .tm-time.tm-idle, .shape-wide .tm-time.tm-idle { font-size: 18px; }
+.w-timer h2 { margin-bottom: 4px; }
+.w-timer.size-small h2, .w-timer.shape-wide h2 { font-size: 18px; margin-bottom: 2px; }
+.tm-buttons { display: flex; justify-content: center; margin-top: 8px; }
+.tm-buttons .btn { margin: 0 5px; }
+.size-small .tm-buttons, .shape-wide .tm-buttons { margin-top: 4px; }
+.size-small .tm-buttons .btn, .shape-wide .tm-buttons .btn { min-height: 34px; padding: 0 12px; font-size: 15px; }
+.tm-presets { display: flex; margin: 0 -4px 16px; }
+.tm-presets .btn { flex: 1; margin: 0 4px; padding: 0; }
+.tm-picker { display: flex; justify-content: center; margin-bottom: 10px; }
+.tm-part { display: flex; flex-direction: column; align-items: center; margin: 0 22px; }
+.tm-part .btn { width: 84px; min-height: 48px; padding: 0; font-size: 20px; }
+.tm-num { font-size: 56px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+#tm-alarm { z-index: 60; } /* above the photo slideshow */
+.tm-alarm-card { text-align: center; }
+.tm-alarm-icon { font-size: 80px; line-height: 1; }
+.tm-alarm-card h2 { font-size: 48px; margin: 10px 0 4px; }
+.tm-alarm-buttons { display: flex; justify-content: center; margin-top: 18px; }
+.tm-alarm-buttons .btn { min-width: 180px; min-height: 64px; font-size: 24px; margin: 0 8px; }
 /* word of the day: sizes are relative to .wd-body so renderWord can shrink it all to fit */
 .wd-body { flex: 1; min-height: 0; overflow: hidden; font-size: 20px; }
 .wd-word { font-family: var(--head-font); font-size: 1.5em; font-weight: 700; color: var(--accent); line-height: 1.1; }

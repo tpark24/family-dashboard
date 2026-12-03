@@ -12,6 +12,7 @@
     notes: { label: 'Notes', desc: 'Sticky notes for messages and reminders', icon: '📝', min: [2, 2], def: [2, 3] },
     photos: { label: 'Photos', desc: 'A changing photo from the frame', icon: '🖼️', min: [1, 1], def: [2, 2] },
     fact: { label: 'Fun fact', desc: 'Something new to learn every day', icon: '💡', min: [2, 1], def: [2, 1] },
+    word: { label: 'Word of the day', desc: 'A new word and what it means, every day', icon: '🔤', min: [2, 1], def: [2, 1] },
     countdown: { label: 'Countdown', desc: 'Days left until a date you pick', icon: '⏳', min: [1, 1], def: [2, 1] },
     weather: { label: 'Weather', desc: 'Today’s weather and the next few days', icon: '🌤️', min: [1, 1], def: [2, 2] },
     sports: { label: 'Sports', desc: 'Today’s game, live score or next game for your teams', icon: '🏆', min: [2, 1], def: [2, 2] },
@@ -60,6 +61,7 @@
         { id: 'weather', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'sports', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'cookbook', on: false, x: 0, y: 0, w: 2, h: 1 },
+        { id: 'word', on: false, x: 0, y: 0, w: 2, h: 1 },
         { id: 'stocks', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'carousel', on: false, x: 0, y: 0, w: 2, h: 2 }
       ],
@@ -275,6 +277,11 @@
       box.appendChild(el('h2', null, 'Fun fact'));
       box.appendChild(el('p', 'fact-text', ''));
       renderFact();
+    },
+    word: function (box) {
+      box.appendChild(el('h2', null, 'Word of the day'));
+      box.appendChild(el('div', 'wd-body'));
+      renderWord();
     },
     countdown: function (box) {
       box.addEventListener('click', openCountdown);
@@ -1520,11 +1527,71 @@
 
   // ---------- fun fact & countdown ----------
   // One fact per calendar day (local time), the same all day.
+  function dayNumber() {
+    var now = new Date();
+    return Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
+  }
   function renderFact() {
     var t = document.querySelector('.fact-text');
     var facts = window.FUN_FACTS || [];
-    var now = new Date(), day = Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
-    if (t && facts.length) t.textContent = facts[day % facts.length];
+    if (t && facts.length) t.textContent = facts[dayNumber() % facts.length];
+  }
+  // Merriam-Webster's Word of the Day, from their public feed; the built-in list (one per calendar day,
+  // like the fun fact) fills in until it arrives or when the frame is offline.
+  var MW_FEED = 'https://www.merriam-webster.com/wotd/feed/rss2', wotdTried = 0;
+  function todayKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function savedWotd() {
+    try { var c = JSON.parse(localStorage.getItem('fd:wotd')); return c && c.day === todayKey() ? c.w : null; } catch (e) { return null; }
+  }
+  function fetchWotd() {
+    if (!IN_KIOSK || savedWotd() || Date.now() - wotdTried < 30 * 60000) return;
+    wotdTried = Date.now();
+    fetch('/__page?u=' + encodeURIComponent(MW_FEED)).then(function (r) {
+      if (!r.ok) throw r.status;
+      return r.text();
+    }).then(function (xml) {
+      var w = parseWotd(xml);
+      if (!w) return;
+      try { localStorage.setItem('fd:wotd', JSON.stringify({ day: todayKey(), w: w })); } catch (e) { /* shown until reload */ }
+      renderWord(w);
+    }).catch(function () { /* keep the built-in word; try again in 30 minutes */ });
+  }
+  // [word, part of speech, short meaning, example] from the newest feed item.
+  function parseWotd(xml) {
+    var item = new DOMParser().parseFromString(xml, 'text/xml').getElementsByTagName('item')[0];
+    if (!item) return null;
+    var text = function (tag) { var e = item.getElementsByTagName(tag)[0]; return e ? e.textContent.trim() : ''; };
+    var word = text('title'), def = text('mw:shortdef');
+    if (!def) { var sd = item.getElementsByTagNameNS('*', 'shortdef')[0]; def = sd ? sd.textContent.trim() : ''; }
+    if (!word || !def) return null;
+    var doc = new DOMParser().parseFromString(text('description'), 'text/html'), pos = '', ex = '', afterWord = false, afterEx = false;
+    [].forEach.call(doc.querySelectorAll('strong, em, p'), function (e) {
+      var t = e.textContent.trim();
+      if (e.tagName === 'STRONG') { afterWord = t.toLowerCase() === word.toLowerCase(); afterEx = afterEx || t === 'Examples:'; return; }
+      if (e.tagName === 'EM' && afterWord && !pos) pos = t;
+      if (e.tagName === 'P' && afterEx && !ex && t && t !== 'Examples:' && !e.querySelector('strong')) ex = t.replace(/^\/\/\s*/, '');
+    });
+    return [word, pos, def.charAt(0).toUpperCase() + def.slice(1), ex];
+  }
+  function renderWord(got) {
+    var body = document.querySelector('.wd-body'), words = window.WORDS || [];
+    if (!body || !words.length) return;
+    var w = got || savedWotd() || words[dayNumber() % words.length], head = el('div', 'wd-word', w[0] + ' ');
+    if (!got) fetchWotd();
+    head.appendChild(el('span', 'wd-pos', w[1]));
+    body.innerHTML = '';
+    body.appendChild(head);
+    body.appendChild(el('p', 'wd-def', w[2]));
+    if (w[3]) body.appendChild(el('p', 'wd-ex', '“' + w[3] + '”'));
+    // Once it's laid out, drop the example, then shrink the text, until it fits. Again later, because
+    // a web font can arrive after the first layout and wrap the words differently.
+    var fit = function () {
+      var ex = body.querySelector('.wd-ex'), size = parseFloat(getComputedStyle(body).fontSize);
+      if (ex && body.scrollHeight > body.clientHeight + 1) body.removeChild(ex);
+      while (body.scrollHeight > body.clientHeight + 1 && size > 11) body.style.fontSize = --size + 'px';
+    };
+    setTimeout(fit, 0);
+    setTimeout(fit, 2000);
   }
   function countdownText() {
     var parts = (state.countdown.date || '').split('-');
@@ -2171,5 +2238,5 @@
   setInterval(tickCarousel, 1000);
   setInterval(nextWidgetPhoto, 30000);
   // Drop finished events, roll over to the next day, and keep the countdown current.
-  setInterval(function () { renderAgenda(); renderCountdown(); renderFact(); }, 5 * 60000);
+  setInterval(function () { renderAgenda(); renderCountdown(); renderFact(); renderWord(); }, 5 * 60000);
 })();

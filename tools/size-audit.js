@@ -1,6 +1,6 @@
 // Renders every box at every grid size it allows and reports clipped or overflowing content.
 const { chromium } = require('playwright');
-const MIN = { calendar:[2,2], todo:[2,2], notes:[2,2], photos:[1,1], fact:[2,1], countdown:[1,1], weather:[1,1], sports:[2,1], cookbook:[2,1], stocks:[2,1], carousel:[2,1] };
+const MIN = { calendar:[2,2], todo:[2,2], notes:[2,2], photos:[1,1], fact:[2,1], word:[2,1], countdown:[1,1], weather:[1,1], sports:[2,1], cookbook:[2,1], stocks:[2,1], carousel:[2,1] };
 const ONLY = process.argv[2] ? process.argv[2].split(',') : Object.keys(MIN);
 const SHOTS = process.argv[3] === 'shots';
 const now = new Date(); const iso = h => new Date(now.getTime()+h*3600000).toISOString().replace(/:\d\d\.\d+Z/,'Z');
@@ -19,6 +19,8 @@ const WXD = (()=>{ const days=[0,1,2,3,4,5,6,7].map(d=>new Date(now.getTime()+d*
   const p = await b.newPage({ viewport: { width: 1280, height: 800 }, timezoneId:'America/New_York' });
   const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   await p.route('**/__ics**', r => r.fulfill({ contentType:'text/calendar', body: ICS }));
+  if (process.env.WORD) await p.route('**/words.js', async r => { const src = require('fs').readFileSync('/home/user/family-dashboard/site/words.js', 'utf8'); const w = {}; new Function('window', src)(w);
+    r.fulfill({ contentType:'text/javascript', body: 'window.WORDS=' + JSON.stringify(w.WORDS.filter(x => x[0] === process.env.WORD)) }); });
   await p.route('**/facts.js', r => r.fulfill({ contentType:'text/javascript', body: 'window.FUN_FACTS=' + JSON.stringify(['Iceland has no forests of tall trees in many areas, so a joke there says: if you’re lost in an Icelandic forest, just stand up.']) }));
   await p.route('http://api.open-meteo.com/**', r => r.fulfill({ contentType:'application/json', headers:{'access-control-allow-origin':'*'}, body: JSON.stringify(WXD) }));
   await p.route('http://site.api.espn.com/**', r => { const u=r.request().url(); const m=u.match(/sports\/(\w+\/[\w-]+)\/(scoreboard|teams\/(\d+)\/schedule)/);
@@ -29,7 +31,7 @@ const WXD = (()=>{ const days=[0,1,2,3,4,5,6,7].map(d=>new Date(now.getTime()+d*
     const m = u.match(/sports\/(\w+\/[\w-]+)\/(scoreboard|teams\/(\d+)\/schedule)/);
     r.fulfill({ contentType:'text/html', body: JSON.stringify(!m ? {} : m[2]==='scoreboard' ? (boards[m[1]]||{events:[]}) : m[1].includes('college') ? sched : {events:[]}) }); });
   const bad = []; await p.goto('http://127.0.0.1:8765/');
-  for (const id of ONLY) for (let w = MIN[id][0]; w <= 6; w++) for (let h = MIN[id][1]; h <= 4; h++) for (const ci of (id==='carousel' ? (process.env.CI_ITEMS||'weather,sports,fact,countdown,todo,calendar,notes,photos,cookbook,stocks').split(',') : [''])) {
+  for (const id of ONLY) for (let w = MIN[id][0]; w <= 6; w++) for (let h = MIN[id][1]; h <= 4; h++) for (const ci of (id==='carousel' ? (process.env.CI_ITEMS||'weather,sports,fact,word,countdown,todo,calendar,notes,photos,cookbook,stocks').split(',') : [''])) {
     const st = { name:'Mom', guided:true, font: process.env.FONT || 'classic', widgets: Object.keys(MIN).map(k => k===id ? {id:k,on:true,x:0,y:0,w,h} : {id:k,on:false,x:0,y:0,w:1,h:1}),
       calendars:[{name:'Family', url:'https://example.test/fam.ics', color:'#4a74c9'}],
       todos: ['Pick up dry cleaning','Call Grandma about Christmas dinner plans this year','Buy wrapping paper','Water plants','Return library books','Mail cards'].map((t,i)=>({id:'t'+i,text:t,done:i===3})),
@@ -41,7 +43,7 @@ const WXD = (()=>{ const days=[0,1,2,3,4,5,6,7].map(d=>new Date(now.getTime()+d*
       cookbook: [{name:'The Best Homemade Southern Chicken and Dumplings (Grandma’s Sunday Recipe)', url:'u1', ingredients:['x'], steps:[]}],
       carousel: ci ? [ci] : [] };
     await p.evaluate(s => { localStorage.clear(); localStorage.setItem('fd:v1', JSON.stringify(s)); }, st);
-    await p.goto('http://127.0.0.1:8765/?' + id + w + h); if (process.env.EMOJI_INFLATE) await p.addStyleTag({content:'.wx-icon,.wx-day-icon,.sp-icon{line-height:1.3!important}'}); await p.waitForTimeout(700);
+    await p.goto('http://127.0.0.1:8765/?' + id + w + h); if (process.env.EMOJI_INFLATE) await p.addStyleTag({content:'.wx-icon,.wx-day-icon,.sp-icon{line-height:1.3!important}'}); await p.waitForTimeout(+(process.env.WAIT||700));
     const slides = 1;
     for (let s = 0; s < slides; s++) {
             const res = await p.evaluate(() => {

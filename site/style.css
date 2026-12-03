@@ -68,7 +68,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .top-time { flex: none; font-size: 54px; font-weight: 700; font-family: var(--head-font); letter-spacing: -1px; padding: 0 20px; }
 .top-buttons { flex: 1; justify-content: flex-end; }
 .edit-bar { display: none; }
-body.editing .top { display: none; }
+body.editing header.top { display: none; }
 body.editing .edit-bar { display: flex; }
 .edit-left { flex: 0 1 auto; min-width: 0; margin-right: 18px; }
 .edit-bar .btn { white-space: nowrap; }
@@ -575,3 +575,9 @@ body.dark .icon-btn { background: var(--card); }
 /* settings: sound slider */
 .vol-ctl { display: flex; align-items: center; }
 #set-vol { width: 260px; height: 44px; margin-right: 12px; accent-color: var(--accent); }
+
+/* screens */
+#sc-list .add-item { padding: 8px 10px 8px 16px; }
+.sc-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; border: 0; background: none; color: var(--ink); text-align: left; padding: 6px 0; font-size: 20px; }
+.sc-pick .muted { font-size: 15px; }
+#sc-list .btn.small { margin-left: 8px; }

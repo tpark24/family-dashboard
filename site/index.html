@@ -36,6 +36,7 @@
       <div class="hint" id="edit-msg"></div>
     </div>
     <div class="edit-steps" id="edit-steps"></div>
+    <button class="btn ghost" id="edit-screens">Screen</button>
     <button class="btn ghost" id="edit-add" aria-label="Add a box">+ Add</button>
     <button class="btn" id="edit-done">Done</button>
   </header>
@@ -147,7 +148,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 43</p>
+        <p class="hint build">Build 44</p>
       </div>
     </div>
   </div>
@@ -357,6 +358,19 @@
       <div class="row-right">
         <button class="btn ghost" id="st-add">+ Add a stock</button>
         <button class="btn" id="st-close">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sc-dialog" class="sheet hidden">
+    <div class="sheet-card small">
+      <h2>Screens</h2>
+      <p class="hint">Each screen has its own boxes and layout. Your lists, notes, teams and other box settings are shared.</p>
+      <div id="sc-list"></div>
+      <p class="hint" id="sc-msg"></p>
+      <div class="row-right">
+        <button class="btn ghost" id="sc-new">+ New screen</button>
+        <button class="btn" id="sc-close">Done</button>
       </div>
     </div>
   </div>

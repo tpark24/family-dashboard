@@ -77,6 +77,8 @@
       sports: [],
       weather: { name: '', lat: null, lon: null, unit: /^America\//.test(zoneName()) ? 'F' : 'C' },
       carousel: [],
+      // Saved screens (up to 3). The live one's boxes are in widgets/carousel above; the others keep theirs here.
+      screens: [{ name: 'Home' }], screen: 0,
       calendars: [], calRange: 14, todos: [], notes: [], idleMin: 3, slideSec: 20, guided: false,
       countdown: { label: 'Christmas', date: nextChristmas(), slides: false },
       theme: 'cream', accent: '', mode: 'light', nightBy: 'sun', nightFrom: 20, nightTo: 7, font: 'classic', zoom: 1
@@ -95,12 +97,7 @@
       delete s.note;
     }
     s.widgets.forEach(function (w) { if (w.id === 'note') w.id = 'notes'; });
-    s.widgets = s.widgets.filter(function (w) { return WIDGETS[w.id]; });
-    d.widgets.forEach(function (dw) {
-      // A box added in a newer build starts off-screen with a position, so the layout check below
-      // doesn't mistake it for an old save and rearrange everyone's screen.
-      if (!s.widgets.some(function (x) { return x.id === dw.id; })) s.widgets.push({ id: dw.id, on: false, x: 0, y: 0, w: dw.w, h: dw.h });
-    });
+    s.widgets = fillWidgets(s.widgets);
     // Older versions stored a size name instead of a grid position: lay those out again.
     if (s.widgets.some(function (w) { return typeof w.x !== 'number'; })) {
       var placed = [];
@@ -114,6 +111,16 @@
     }
     delete s.size;
     return s;
+  }
+
+  // Drop boxes this build doesn't know, and add ones a newer build brought, off-screen but with a
+  // position, so the layout check in load() doesn't mistake it for an old save and rearrange the screen.
+  function fillWidgets(list) {
+    list = list.filter(function (w) { return WIDGETS[w.id]; });
+    defaults().widgets.forEach(function (dw) {
+      if (!list.some(function (x) { return x.id === dw.id; })) list.push({ id: dw.id, on: false, x: 0, y: 0, w: dw.w, h: dw.h });
+    });
+    return list;
   }
 
   // ---------- grid layout ----------
@@ -1207,6 +1214,7 @@
     document.body.classList.add('editing');
     hide($('settings'));
     renderEditBar();
+    renderScreenButton();
     renderWidgets();
   }
   function exitEdit() {
@@ -1219,6 +1227,80 @@
   var EDIT_HELP = 'Drag a box to move it. Tap a box to resize it, or tap two boxes to swap them.';
   function renderEditBar() {
     $('edit-msg').textContent = EDIT_HELP;
+  }
+  // ---------- screens: up to 3 saved layouts; only the live one is built ----------
+  var MAX_SCREENS = 3, screenArmed = -1;
+  function renderScreenButton() { $('edit-screens').textContent = 'Screen: ' + state.screens[state.screen].name + ' ▾'; }
+  function switchScreen(i) {
+    if (i === state.screen) return;
+    var cur = state.screens[state.screen], next = state.screens[i];
+    cur.widgets = state.widgets;
+    cur.carousel = state.carousel;
+    state.widgets = fillWidgets(next.widgets || defaults().widgets);
+    state.carousel = next.carousel || [];
+    delete next.widgets;
+    delete next.carousel;
+    state.screen = i;
+    selected = null;
+    carouselIdx = 0;
+    save();
+    renderScreenButton();
+    renderWidgets();
+  }
+  function openScreens() {
+    screenArmed = -1;
+    renderScreens();
+    show($('sc-dialog'));
+  }
+  function renderScreens() {
+    var list = $('sc-list');
+    list.innerHTML = '';
+    state.screens.forEach(function (sc, i) {
+      var live = i === state.screen, row = el('div', 'add-item' + (live ? ' picked' : ''));
+      var pick = el('button', 'sc-pick');
+      pick.appendChild(el('strong', null, sc.name));
+      pick.appendChild(el('span', 'muted', live ? 'Showing now' : 'Tap to show this screen'));
+      pick.addEventListener('click', function () { switchScreen(i); hide($('sc-dialog')); });
+      row.appendChild(pick);
+      var rename = el('button', 'btn ghost small', 'Rename');
+      rename.addEventListener('click', function () { nameScreen(i); });
+      row.appendChild(rename);
+      if (!live) {
+        var del = el('button', 'btn ghost small sc-del', screenArmed === i ? 'Delete?' : '✕');
+        del.setAttribute('aria-label', 'Delete ' + sc.name);
+        del.addEventListener('click', function () {
+          if (screenArmed !== i) { screenArmed = i; renderScreens(); return; }
+          state.screens.splice(i, 1);
+          if (i < state.screen) state.screen--;
+          screenArmed = -1;
+          save();
+          renderScreenButton();
+          renderScreens();
+        });
+        row.appendChild(del);
+      }
+      list.appendChild(row);
+    });
+    $('sc-new').classList.toggle('hidden', state.screens.length >= MAX_SCREENS);
+    $('sc-msg').textContent = state.screens.length >= MAX_SCREENS ? 'That’s the most screens (3). Delete one to make another.' : 'A new screen starts as a copy of the one showing now.';
+  }
+  function nameScreen(i) {
+    hide($('sc-dialog'));
+    openTyper(i == null ? 'Name the new screen' : 'Rename “' + state.screens[i].name + '”', i == null ? 'Make it' : 'Save', function (text) {
+      var name = text.trim().slice(0, 24);
+      if (name) {
+        if (i == null) {
+          // Copy the live screen's layout, then show the copy.
+          state.screens.push({ name: name, widgets: JSON.parse(JSON.stringify(state.widgets)), carousel: state.carousel.slice() });
+          switchScreen(state.screens.length - 1);
+          return; // show the new copy straight away
+        }
+        state.screens[i].name = name;
+        save();
+        renderScreenButton();
+      }
+      openScreens();
+    });
   }
   function openAddList() {
     var list = $('add-list');
@@ -2417,6 +2499,9 @@
   on('btn-edit', enterEdit);
   on('edit-done', exitEdit);
   on('edit-add', openAddList);
+  on('edit-screens', openScreens);
+  on('sc-new', function () { nameScreen(null); });
+  on('sc-close', function () { hide($('sc-dialog')); });
   on('add-close', function () { hide($('add-dialog')); });
   document.addEventListener('pointermove', function (e) {
     if (drag) { moveDrag(e); return; }

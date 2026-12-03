@@ -546,8 +546,8 @@ public class MainActivity extends Activity {
     try {
       HttpURLConnection c = (HttpURLConnection) new URL(target).openConnection();
       if (c instanceof HttpsURLConnection) ((HttpsURLConnection) c).setSSLSocketFactory(tls());
-      // Some recipe sites refuse requests that don't look like a browser.
-      c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 6.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36");
+      // Some sites refuse requests that don't look like a browser, and Yahoo blocks old Android ones.
+      c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
       c.setConnectTimeout(15000);
       c.setReadTimeout(30000);
       c.setInstanceFollowRedirects(true);

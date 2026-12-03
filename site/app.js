@@ -15,6 +15,7 @@
     countdown: { label: 'Countdown', desc: 'Days left until a date you pick', icon: '⏳', min: [1, 1], def: [2, 1] },
     weather: { label: 'Weather', desc: 'Today’s weather and the next few days', icon: '🌤️', min: [1, 1], def: [2, 2] },
     sports: { label: 'Sports', desc: 'Today’s game, live score or next game for your teams', icon: '🏆', min: [2, 1], def: [2, 2] },
+    stocks: { label: 'Stocks', desc: 'Prices and today’s change for stocks you pick', icon: '📈', min: [2, 1], def: [2, 2] },
     cookbook: { label: 'Cookbook', desc: 'Recipes you saved, with search', icon: '📖', min: [2, 1], def: [2, 1] },
     carousel: { label: 'Carousel', desc: 'Takes turns showing boxes you pick', icon: '🎠', min: [2, 1], def: [2, 2] }
   };
@@ -52,9 +53,11 @@
         { id: 'weather', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'sports', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'cookbook', on: false, x: 0, y: 0, w: 2, h: 1 },
+        { id: 'stocks', on: false, x: 0, y: 0, w: 2, h: 2 },
         { id: 'carousel', on: false, x: 0, y: 0, w: 2, h: 2 }
       ],
       cookbook: [],
+      stocks: [], stockTape: false,
       sports: [],
       weather: { name: '', lat: null, lon: null, unit: /^America\//.test(zoneName()) ? 'F' : 'C' },
       carousel: [],
@@ -276,6 +279,20 @@
       box.addEventListener('click', openWeather);
       box.appendChild(el('div', 'wx-body'));
       renderWeather();
+    },
+    stocks: function (box) {
+      box.addEventListener('click', openStocks);
+      var w = state.widgets.filter(function (x) { return x.id === 'stocks' && x.on; })[0] ||
+        state.widgets.filter(function (x) { return x.id === 'carousel'; })[0];
+      // The scrolling tape is for one-row boxes; taller boxes keep the rows.
+      if (state.stockTape && (!w || w.h === 1)) {
+        box.classList.add('st-tape-box');
+        box.appendChild(el('div', 'st-tape'));
+      } else {
+        box.appendChild(el('h2', null, 'Stocks'));
+        box.appendChild(el('div', 'st-body'));
+      }
+      renderStocks();
     },
     cookbook: function (box) {
       box.addEventListener('click', openCookbook);
@@ -641,6 +658,166 @@
       hide($('sp-dialog'));
       openTyper('Search ' + L[1] + ' teams', 'Search', function (text) { show($('sp-dialog')); showTeams(text.trim().toLowerCase()); });
     } else showTeams('');
+  }
+
+  // ---------- stocks (Yahoo Finance's public chart feed: no account, unofficial, so fail quietly) ----------
+  var stData = {}, stTimer = 0, stPage = 0;
+  function stockUrl(sym) { return 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + '?range=1d&interval=5m'; }
+  // Yahoo's page doesn't allow other sites to read it, so in the kiosk the frame app fetches it.
+  function getStock(sym) {
+    return fetch(IN_KIOSK ? '/__page?u=' + encodeURIComponent(stockUrl(sym)) : stockUrl(sym))
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        var res = d.chart && d.chart.result && d.chart.result[0];
+        if (!res || !res.meta || res.meta.regularMarketPrice == null) throw new Error('no such stock');
+        var m = res.meta, prev = m.chartPreviousClose != null ? m.chartPreviousClose : m.previousClose;
+        var closes = ((res.indicators && res.indicators.quote && res.indicators.quote[0] || {}).close || []).filter(function (v) { return v != null; });
+        return { sym: m.symbol || sym, name: m.shortName || m.longName || '', price: m.regularMarketPrice, prev: prev, points: closes, at: Date.now() };
+      });
+  }
+  function marketOpen() {
+    var ny = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
+    var mins = ny.getHours() * 60 + ny.getMinutes(), day = ny.getDay();
+    return day > 0 && day < 6 && mins >= 570 && mins < 960;
+  }
+  function refreshStocks() {
+    clearTimeout(stTimer);
+    if (!state.stocks.length) return;
+    Promise.all(state.stocks.map(function (s) {
+      return getStock(s.sym).then(function (q) { stData[s.sym] = q; }).catch(function () { /* keep the last price */ });
+    })).then(function () {
+      renderStocks();
+      // Every 5 minutes while the market is open, hourly otherwise.
+      stTimer = setTimeout(refreshStocks, (marketOpen() ? 5 : 60) * 60000);
+    });
+  }
+  function money(v) { return v >= 1000 ? Math.round(v).toLocaleString() : v.toFixed(2); }
+  function stockMove(q) {
+    if (q.prev == null) return { up: true, text: '' };
+    var ch = q.price - q.prev, pct = q.prev ? ch / q.prev * 100 : 0;
+    return { up: ch >= 0, text: (ch >= 0 ? '▲' : '▼') + Math.abs(ch).toFixed(2) + ' (' + (ch >= 0 ? '+' : '−') + Math.abs(pct).toFixed(2) + '%)' };
+  }
+  function sparkline(q, up) {
+    var pts = q.points.slice();
+    if (pts.length < 2) return null;
+    if (q.prev != null) pts.unshift(q.prev);
+    var lo = Math.min.apply(null, pts), hi = Math.max.apply(null, pts), span = hi - lo || 1, W = 100, H = 30;
+    var line = pts.map(function (v, i) { return (i / (pts.length - 1) * W).toFixed(1) + ',' + (H - 2 - (v - lo) / span * (H - 4)).toFixed(1); }).join(' ');
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), pl = document.createElementNS(ns, 'polyline');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('class', 'st-spark');
+    pl.setAttribute('points', line);
+    pl.setAttribute('fill', 'none');
+    pl.setAttribute('stroke', up ? '#2e9d5b' : '#d93a3a');
+    pl.setAttribute('stroke-width', '2');
+    pl.setAttribute('vector-effect', 'non-scaling-stroke');
+    svg.appendChild(pl);
+    return svg;
+  }
+  function renderStocks() {
+    var tape = document.querySelector('.st-tape'), body = document.querySelector('.st-body');
+    if (tape) return renderTape(tape);
+    if (!body) return;
+    body.innerHTML = '';
+    if (!state.stocks.length) { body.appendChild(el('p', 'muted', 'Tap to add stocks by ticker, like AAPL.')); return; }
+    state.stocks.forEach(function (s) {
+      var q = stData[s.sym], row = el('div', 'st-row');
+      var left = el('div', 'st-left');
+      left.appendChild(el('div', 'st-sym', s.sym));
+      left.appendChild(el('div', 'st-name muted', s.name || ''));
+      row.appendChild(left);
+      if (!q) { row.appendChild(el('div', 'st-right muted', 'Getting price…')); body.appendChild(row); return; }
+      var mv = stockMove(q), spark = sparkline(q, mv.up);
+      if (spark) row.appendChild(spark);
+      var right = el('div', 'st-right');
+      right.appendChild(el('div', 'st-price', money(q.price)));
+      right.appendChild(el('div', 'st-move ' + (mv.up ? 'st-up' : 'st-down'), mv.text));
+      row.appendChild(right);
+      body.appendChild(row);
+    });
+    if (!marketOpen()) body.appendChild(el('div', 'st-note muted', 'Market closed'));
+    setTimeout(pageStocks, 0); // after the box is on screen and has a height
+  }
+  // Like Sports: show whole rows only, a page at a time.
+  function pageStocks() {
+    var body = document.querySelector('.st-body');
+    if (!body) return;
+    var rows = [].slice.call(body.querySelectorAll('.st-row')), note = body.querySelector('.st-note'), pages = [[]];
+    rows.forEach(function (r) { r.style.display = ''; });
+    if (note) note.style.display = '';
+    // "Market closed" only shows when it fits under a full row.
+    var room = body.clientHeight, tallest = Math.max.apply(null, rows.map(function (r) { return r.offsetHeight; }).concat(0));
+    if (note && note.offsetHeight + tallest > room) note.style.display = 'none';
+    var used = note && note.style.display !== 'none' ? note.offsetHeight : 0, start = used;
+    rows.forEach(function (r) {
+      var h = r.offsetHeight, page = pages[pages.length - 1];
+      if (used + h > room && page.length) { page = []; pages.push(page); used = start; }
+      page.push(r);
+      used += h;
+    });
+    var show = pages[stPage % pages.length];
+    rows.forEach(function (r) {
+      r.style.display = show.indexOf(r) >= 0 ? '' : 'none';
+      r.style.borderTopWidth = r === show[0] ? '0' : '';
+    });
+  }
+  function renderTape(tape) {
+    tape.innerHTML = '';
+    var strip = el('div', 'st-strip');
+    if (!state.stocks.length) { tape.appendChild(el('p', 'muted st-tape-empty', 'Tap to add stocks by ticker, like AAPL.')); return; }
+    // Two copies side by side, so the loop is seamless.
+    for (var copy = 0; copy < 2; copy++) {
+      state.stocks.forEach(function (s) {
+        var q = stData[s.sym], item = el('span', 'st-item');
+        item.appendChild(el('b', null, s.sym + ' '));
+        if (q) {
+          var mv = stockMove(q);
+          item.appendChild(document.createTextNode(money(q.price) + ' '));
+          item.appendChild(el('span', mv.up ? 'st-up' : 'st-down', mv.text));
+        } else item.appendChild(el('span', 'muted', '…'));
+        strip.appendChild(item);
+      });
+    }
+    tape.appendChild(strip);
+    setTimeout(function () {
+      // About 70 pixels a second, however many stocks there are.
+      strip.style.animationDuration = Math.max(10, strip.scrollWidth / 2 / 70) + 's';
+    }, 0);
+  }
+  function openStocks() {
+    var list = $('st-list');
+    list.innerHTML = '';
+    $('st-msg').textContent = state.stocks.length ? 'Tap ✕ to remove a stock.' : 'No stocks yet.';
+    state.stocks.forEach(function (s, i) {
+      var b = el('div', 'add-item');
+      b.appendChild(el('span', 'grow', s.sym + (s.name ? ' · ' + s.name : '')));
+      var x = el('button', 'btn ghost', '✕');
+      x.addEventListener('click', function () { state.stocks.splice(i, 1); save(); renderStocks(); openStocks(); });
+      b.appendChild(x);
+      list.appendChild(b);
+    });
+    var tape = $('st-tape');
+    tape.textContent = state.stockTape ? 'On' : 'Off';
+    tape.classList.toggle('on', !!state.stockTape);
+    show($('st-dialog'));
+  }
+  function addStock() {
+    hide($('st-dialog'));
+    openTyper('Stock ticker (like AAPL or KO)', 'Add', function (text) {
+      var sym = text.trim().toUpperCase().replace(/^\$/, '');
+      openStocks();
+      if (!/^[A-Z0-9.\-^]{1,10}$/.test(sym)) { $('st-msg').textContent = '“' + text + '” isn’t a ticker. Try letters like AAPL.'; return; }
+      if (state.stocks.some(function (s) { return s.sym === sym; })) { $('st-msg').textContent = sym + ' is already on the list.'; return; }
+      $('st-msg').textContent = 'Looking up ' + sym + '…';
+      getStock(sym).then(function (q) {
+        stData[q.sym] = q;
+        state.stocks.push({ sym: q.sym, name: q.name });
+        save();
+        renderStocks();
+        openStocks();
+      }).catch(function () { $('st-msg').textContent = 'Couldn’t find ' + sym + '. Check the ticker, or try again if the frame is offline.'; });
+    });
   }
 
   // ---------- carousel: one box that takes turns showing other boxes ----------
@@ -1708,7 +1885,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view') || isOpen('cb-dialog');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view') || isOpen('cb-dialog') || isOpen('st-dialog');
     if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -1835,6 +2012,15 @@
   });
   on('wx-close', function () { hide($('wx-dialog')); });
   on('sp-add', pickLeague);
+  on('st-add', addStock);
+  on('st-close', function () { hide($('st-dialog')); });
+  on('st-tape', function () {
+    state.stockTape = !state.stockTape;
+    save();
+    this.textContent = state.stockTape ? 'On' : 'Off';
+    this.classList.toggle('on', state.stockTape);
+    renderWidgets();
+  });
   on('sp-close', function () { hide($('sp-dialog')); });
   on('cal-range-close', function () { hide($('cal-range-dialog')); });
   on('carousel-done', function () { hide($('carousel-dialog')); carouselIdx = 0; renderWidgets(); });
@@ -1893,7 +2079,8 @@
   setInterval(refreshWeather, 30 * 60000);
   refreshWeather();
   refreshSports();
-  setInterval(function () { spPage++; pageSports(); }, 8000);
+  setInterval(function () { spPage++; pageSports(); stPage++; pageStocks(); }, 8000);
+  refreshStocks();
   setInterval(checkPhoneCalendars, 5000);
   setInterval(tickCarousel, 1000);
   setInterval(nextWidgetPhoto, 30000);

@@ -137,7 +137,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 24</p>
+        <p class="hint build">Build 25</p>
       </div>
     </div>
   </div>
@@ -330,6 +330,20 @@
       <div class="row-right">
         <button class="btn ghost" id="wx-search">Set location</button>
         <button class="btn" id="wx-close">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="st-dialog" class="sheet hidden">
+    <div class="sheet-card small">
+      <h2>Stocks</h2>
+      <p class="hint" id="st-msg"></p>
+      <div id="st-list"></div>
+      <div class="row">Scrolling ticker <button class="toggle" id="st-tape">Off</button></div>
+      <p class="hint">The ticker scrolls when the box is one row tall. Prices can be up to 15 minutes behind.</p>
+      <div class="row-right">
+        <button class="btn ghost" id="st-add">+ Add a stock</button>
+        <button class="btn" id="st-close">Done</button>
       </div>
     </div>
   </div>

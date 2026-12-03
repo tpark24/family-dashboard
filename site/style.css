@@ -461,3 +461,25 @@ body.dark .icon-btn { background: var(--card); }
 .btn.danger { background: #d93a3a; color: #fff; border-color: #d93a3a; }
 .recipe-body { flex: 1; }
 #cb-search { width: 100%; padding: 12px 16px; font-size: 20px; border-radius: 14px; border: 2px solid var(--line); background: var(--field); color: var(--ink); }
+/* stocks */
+.st-body { flex: 1; min-height: 0; overflow: hidden; }
+.st-row { display: flex; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.st-left { flex: 1; min-width: 0; }
+.st-sym { font-weight: 700; font-size: 19px; }
+.st-name { font-size: 13px; line-height: 1.25; }
+.st-spark { width: 90px; height: 30px; flex: none; margin: 0 12px; }
+.st-right { text-align: right; flex: none; }
+.st-price { font-weight: 700; font-size: 19px; }
+.st-move { font-size: 14px; white-space: nowrap; }
+.st-up { color: #2e9d5b; }
+.st-down { color: #d93a3a; }
+.st-note { font-size: 13px; padding-top: 4px; }
+.size-small .st-spark, .shape-narrow .st-spark { display: none; }
+.size-small.w-stocks h2, .shape-wide.w-stocks h2 { font-size: 18px; margin-bottom: 4px; }
+/* one-row scrolling tape */
+.w-stocks.st-tape-box { justify-content: center; padding-left: 0; padding-right: 0; }
+.st-tape { overflow: hidden; white-space: nowrap; }
+.st-strip { display: inline-block; white-space: nowrap; animation: st-scroll 30s linear infinite; will-change: transform; }
+.st-item { display: inline-block; margin-right: 48px; font-size: 26px; }
+.st-tape-empty { padding: 0 22px; margin: 0; }
+@keyframes st-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }

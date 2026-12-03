@@ -80,7 +80,7 @@ body.editing .edit-bar { display: flex; }
 .add-icon { font-size: 34px; margin-right: 16px; }
 .add-text strong { display: block; font-size: 22px; }
 .add-text .muted { font-size: 17px; }
-.greeting { font-size: 34px; font-weight: 700; font-family: var(--head-font); }
+.greeting { font-size: 34px; font-weight: 700; font-family: var(--head-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .widget h2, .sheet-card h2, .guide-card h2, .cd-num { font-family: var(--head-font); }
 .today { color: var(--muted); }
 .top-buttons { display: flex; }

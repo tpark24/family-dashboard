@@ -224,7 +224,11 @@
   function renderHeader() {
     var h = new Date().getHours();
     var part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-    $('greeting').textContent = part + (state.name ? ', ' + state.name : '');
+    var g = $('greeting'), size = 34;
+    g.textContent = part + (state.name ? ', ' + state.name : '');
+    // Long names or wide fonts: shrink to stay on one line rather than push the boxes down.
+    g.style.fontSize = '';
+    while (g.scrollWidth > g.clientWidth && size > 22) g.style.fontSize = --size + 'px';
     $('today').textContent = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   }
 

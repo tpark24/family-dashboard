@@ -40,7 +40,7 @@
   // Runs on the sender's phone (a modern browser). Photos are shrunk to the frame's screen
   // size and turned into JPEG here, so iPhone HEIC photos work and uploads stay small.
   const key = new URLSearchParams(location.search).get('k');
-  const MAX = 1920;
+  const MAX = 1280; // the frame screen is 1280×800; bigger only costs decode time and memory
   const $ = (id) => document.getElementById(id);
 
   function shrink(file) {

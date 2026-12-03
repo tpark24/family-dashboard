@@ -488,6 +488,7 @@ body.dark .icon-btn { background: var(--card); }
 .st-strip { display: inline-block; white-space: nowrap; animation: st-scroll 30s linear infinite; will-change: transform; }
 .st-item { display: inline-block; margin-right: 48px; font-size: 26px; }
 .st-tape-empty { padding: 0 22px; margin: 0; }
+.slideshow-on .st-strip { animation-play-state: paused; } /* hidden behind the photos; don't spend the GPU on it */
 @keyframes st-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 /* sports: stacked scores */
 .sp-teams { flex: 1; min-width: 0; }

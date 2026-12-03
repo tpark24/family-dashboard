@@ -639,7 +639,7 @@
       });
     }
     tape.appendChild(strip);
-    setTimeout(function () { strip.style.animationDuration = Math.max(10, strip.scrollWidth / 2 / 70) + 's'; }, 0);
+    setTimeout(function () { tapeSpeed(strip); }, 0);
   }
   // Show only whole teams: when they don't all fit, take turns a page at a time.
   var spPage = 0;
@@ -844,10 +844,14 @@
       });
     }
     tape.appendChild(strip);
-    setTimeout(function () {
-      // About 70 pixels a second, however many stocks there are.
-      strip.style.animationDuration = Math.max(10, strip.scrollWidth / 2 / 70) + 's';
-    }, 0);
+    setTimeout(function () { tapeSpeed(strip); }, 0);
+  }
+  // About 70 pixels a second, however many items. 15 steps a second instead of a smooth scroll:
+  // the frame's GPU repaints every step, and this halves the processor use (measured 37% → ~20%).
+  function tapeSpeed(strip) {
+    var sec = Math.max(10, strip.scrollWidth / 2 / 70);
+    strip.style.animationDuration = sec + 's';
+    strip.style.animationTimingFunction = 'steps(' + Math.round(sec * 15) + ')';
   }
   function openStocks() {
     var list = $('st-list');
@@ -1941,6 +1945,7 @@
       if (photos.length || (state.countdown.slides && countdownText())) hide($('slide-empty')); else show($('slide-empty'));
       slideNo = 0;
       show($('slideshow'));
+      document.body.classList.add('slideshow-on');
       nextSlide();
       clearInterval(slideTimer);
       slideTimer = setInterval(nextSlide, state.slideSec * 1000);
@@ -1949,6 +1954,7 @@
   function stopSlideshow() {
     clearInterval(slideTimer);
     hide($('slideshow'));
+    document.body.classList.remove('slideshow-on');
     lastTouch = Date.now();
   }
   function checkIdle() {

@@ -1077,12 +1077,41 @@
     tape.classList.toggle('on', !!state.stockTape);
     show($('st-dialog'));
   }
+  // Company names or tickers: Yahoo's search lists matches, and a tap adds one.
+  function searchStocks(text) {
+    var url = 'https://query1.finance.yahoo.com/v1/finance/search?quotesCount=8&newsCount=0&q=' + encodeURIComponent(text);
+    return fetch(IN_KIOSK ? '/__page?u=' + encodeURIComponent(url) : url)
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { return (d.quotes || []).filter(function (q) { return q.symbol; }); });
+  }
   function addStock() {
     hide($('st-dialog'));
-    openTyper('Stock ticker (like AAPL or KO)', 'Add', function (text) {
-      var sym = text.trim().toUpperCase().replace(/^\$/, '');
+    openTyper('Search for a company or ticker (like Coca-Cola or KO)', 'Search', function (text) {
+      text = text.trim().replace(/^\$/, '');
       openStocks();
-      if (!/^[A-Z0-9.\-^]{1,10}$/.test(sym)) { $('st-msg').textContent = '“' + text + '” isn’t a ticker. Try letters like AAPL.'; return; }
+      if (!text) return;
+      var box = $('st-results');
+      $('st-msg').textContent = 'Searching for “' + text + '”…';
+      var offline = false;
+      searchStocks(text).catch(function () {
+        // Search unreachable: still allow a typed ticker.
+        offline = true;
+        return /^[A-Za-z0-9.\-^]{1,10}$/.test(text) ? [{ symbol: text.toUpperCase() }] : [];
+      }).then(function (found) {
+        box.innerHTML = '';
+        if (!found.length) { $('st-msg').textContent = offline ? 'Couldn’t search right now. Type the ticker (like KO) to add it anyway.' : 'Nothing found for “' + text + '”. Try another name or ticker.'; return; }
+        $('st-msg').textContent = offline ? 'Couldn’t search right now. Tap to add the ticker you typed:' : 'Tap the one you want:';
+        found.forEach(function (q) {
+          var b = el('button', 'add-item st-pick');
+          b.appendChild(el('b', null, q.symbol));
+          b.appendChild(el('span', 'grow', ' ' + (q.shortname || q.longname || '') + (q.exchDisp ? ' · ' + q.exchDisp : '')));
+          b.addEventListener('click', function () { box.innerHTML = ''; addSymbol(q.symbol.toUpperCase()); });
+          box.appendChild(b);
+        });
+      });
+    });
+  }
+  function addSymbol(sym) {
       if (state.stocks.some(function (s) { return s.sym === sym; })) { $('st-msg').textContent = sym + ' is already on the list.'; return; }
       $('st-msg').textContent = 'Looking up ' + sym + '…';
       getStock(sym).then(function (q) {
@@ -1091,8 +1120,7 @@
         save();
         renderStocks();
         openStocks();
-      }).catch(function () { $('st-msg').textContent = 'Couldn’t find ' + sym + '. Check the ticker, or try again if the frame is offline.'; });
-    });
+      }).catch(function () { $('st-msg').textContent = 'Couldn’t get a price for ' + sym + '. Try again if the frame is offline.'; });
   }
 
   // ---------- carousel: one box that takes turns showing other boxes ----------
@@ -2672,7 +2700,7 @@
     this.classList.toggle('on', state.sportsTape);
     renderWidgets();
   });
-  on('st-close', function () { hide($('st-dialog')); });
+  on('st-close', function () { $('st-results').innerHTML = ''; hide($('st-dialog')); });
   on('nw-close', function () { hide($('nw-dialog')); });
   on('nw-qr-back', function () { hide($('nw-qr')); });
   on('nw-tab-heads', function () { newsTab('heads'); });

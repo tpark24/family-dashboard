@@ -586,3 +586,7 @@ body.dark .icon-btn { background: var(--card); }
 
 /* sleep mode */
 .sleep { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #000; z-index: 300; }
+
+/* stock search results */
+#st-results .st-pick { display: flex; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+#st-results .st-pick b { min-width: 90px; }

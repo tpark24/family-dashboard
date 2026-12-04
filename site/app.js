@@ -81,7 +81,8 @@
       screens: [{ name: 'Home' }], screen: 0,
       calendars: [], calRange: 14, todos: [], notes: [], idleMin: 3, slideSec: 20, guided: false,
       countdown: { label: 'Christmas', date: nextChristmas(), slides: false },
-      theme: 'cream', accent: '', mode: 'light', nightBy: 'sun', nightFrom: 20, nightTo: 7, font: 'classic', zoom: 1
+      theme: 'cream', accent: '', mode: 'light', nightBy: 'sun', nightFrom: 20, nightTo: 7, font: 'classic', zoom: 1,
+      sleepOn: false, sleepFrom: 1380, sleepTo: 420
     };
   }
 
@@ -1886,6 +1887,39 @@
     num.textContent = t ? t.num : '–';
     document.querySelector('.cd-label').textContent = t ? t.label : 'Tap to pick a date';
   }
+  // ---------- sleep mode ----------
+  // Times are minutes after midnight. The kiosk (Build 48 app and up) dims the backlight, lets the
+  // screen turn off, and wakes it at sleepTo; older apps just get the black cover.
+  var asleep = false, wokeUntil = 0;
+  function minutesNow() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+  function inSleepHours() {
+    var m = minutesNow(), from = state.sleepFrom, to = state.sleepTo;
+    return from > to ? (m >= from || m < to) : (m >= from && m < to);
+  }
+  function nextWake() {
+    var d = new Date();
+    d.setHours(Math.floor(state.sleepTo / 60), state.sleepTo % 60, 0, 0);
+    if (d <= new Date()) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+  function checkSleep() {
+    var want = state.sleepOn && inSleepHours() && Date.now() > wokeUntil;
+    if (want === asleep) return;
+    asleep = want;
+    $('sleep').classList.toggle('hidden', !want);
+    if (want && isOpen('slideshow')) stopSlideshow();
+    if (IN_KIOSK) fetch('/__screen?sleep=' + (want ? '1&wake=' + nextWake() : '0')).catch(function () {});
+  }
+  function wakeAWhile() { wokeUntil = Date.now() + 5 * 60000; lastTouch = Date.now(); checkSleep(); }
+  function renderSleepSettings() {
+    var b = $('set-sleep');
+    b.textContent = state.sleepOn ? 'On' : 'Off';
+    b.classList.toggle('on', state.sleepOn);
+    $('sleep-row').classList.toggle('hidden', !state.sleepOn);
+    $('sleep-from').value = String(state.sleepFrom);
+    $('sleep-to').value = String(state.sleepTo);
+  }
+  function sleepChanged() { save(); renderSleepSettings(); wokeUntil = Date.now() + 60000; checkSleep(); }
   function renderCdToggle() {
     var b = $('cd-slides');
     b.textContent = state.countdown.slides ? 'On' : 'Off';
@@ -1990,6 +2024,7 @@
     var total = state.timer.total;
     $('tm-alarm-what').textContent = total ? clockText(total) + ' timer' : '';
     show($('tm-alarm'));
+    wakeAWhile();
     clearInterval(chimeTimer);
     chime();
     chimeTimer = setInterval(chime, 2000);
@@ -2290,6 +2325,7 @@
   }
   function openSettings() {
     loadVolume();
+    renderSleepSettings();
     if (updateInfo) renderUpdate();
     $('set-name').value = state.name;
     $('set-idle').value = String(state.idleMin);
@@ -2460,7 +2496,7 @@
   }
   function checkIdle() {
     var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view') || isOpen('cb-dialog') || isOpen('st-dialog') || isOpen('nw-dialog') || isOpen('tm-dialog') || isOpen('tm-alarm');
-    if (!busy && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
+    if (!busy && !asleep && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
   // ---------- first-boot guide ----------
@@ -2526,6 +2562,19 @@
 
   // ---------- wiring ----------
   function on(id, fn) { $(id).addEventListener('click', fn); }
+  (function fillSleepTimes() {
+    ['sleep-from', 'sleep-to'].forEach(function (id) {
+      for (var m = 0; m < 1440; m += 30) {
+        var o = el('option', null, new Date(2000, 0, 1, 0, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+        o.value = String(m);
+        $(id).appendChild(o);
+      }
+    });
+  })();
+  on('set-sleep', function () { state.sleepOn = !state.sleepOn; sleepChanged(); });
+  $('sleep-from').addEventListener('change', function () { state.sleepFrom = +this.value; sleepChanged(); });
+  $('sleep-to').addEventListener('change', function () { state.sleepTo = +this.value; sleepChanged(); });
+  on('sleep', wakeAWhile);
   (function fillHours() {
     ['set-night-from', 'set-night-to'].forEach(function (id) {
       for (var h = 0; h < 24; h++) { var o = el('option', null, hourLabel(h)); o.value = String(h); $(id).appendChild(o); }
@@ -2684,7 +2733,9 @@
   if (!state.guided) openGuide();
 
   setInterval(function () { tickClock(); tickTimer(); }, 1000);
-  setInterval(function () { renderHeader(); applyLook(); }, 60000);
+  setInterval(function () { renderHeader(); applyLook(); checkSleep(); }, 60000);
+  checkSleep();
+  document.addEventListener('visibilitychange', checkSleep);
   setInterval(checkIdle, 15000);
   // The new version tells the frame it started fine; otherwise the frame goes back to the old one.
   if (IN_KIOSK) { fetch('/__update-ok').catch(function () {}); setTimeout(function () { checkUpdate(false); }, 60000); }

@@ -398,6 +398,7 @@ public class MainActivity extends Activity {
     applyBootFlag(intent);
     applyMenuButtonFlag(intent);
     applyBootanimFlag(intent);
+    if (ACTION_WAKE.equals(intent.getAction())) wakeScreen();
     String url = urlFrom(intent);
     if (url != null) {
       closePortal();
@@ -494,6 +495,14 @@ public class MainActivity extends Activity {
       String json = "{\"v\":" + am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) + ",\"max\":" + max + "}";
       return new WebResourceResponse("application/json", "utf-8", 200, "OK", h, new ByteArrayInputStream(json.getBytes()));
     }
+    if (path.equals("/__screen")) {
+      final boolean sleep = "1".equals(u.getQueryParameter("sleep"));
+      long w = 0;
+      try { w = Long.parseLong(String.valueOf(u.getQueryParameter("wake"))); } catch (NumberFormatException e) { /* no wake time */ }
+      final long wakeAt = w;
+      handler.post(() -> setSleep(sleep, wakeAt));
+      return jsonResponse("{}");
+    }
     if (path.equals("/__update")) return jsonResponse(installUpdate());
     if (path.equals("/__update-ok")) { confirmUpdate(); return jsonResponse("{}"); }
     if (path.equals("/__upload-info")) {
@@ -519,6 +528,31 @@ public class MainActivity extends Activity {
   }
 
   private UploadServer uploads;
+
+  // ---------- sleep mode ----------
+  // The dashboard asks for sleep at night: backlight down, and the screen may time out. An alarm
+  // brings it back at the wake time even though the WebView's timers are paused while it's off.
+  static final String ACTION_WAKE = "com.wesbos.homehq.WAKE";
+
+  private void setSleep(boolean sleep, long wakeAt) {
+    WindowManager.LayoutParams lp = getWindow().getAttributes();
+    lp.screenBrightness = sleep ? 0f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+    getWindow().setAttributes(lp);
+    if (sleep) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+    android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, 7,
+        new Intent(this, MainActivity.class).setAction(ACTION_WAKE), android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+    am.cancel(pi);
+    if (sleep && wakeAt > System.currentTimeMillis()) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, wakeAt, pi);
+  }
+
+  @SuppressWarnings("deprecation")
+  private void wakeScreen() {
+    android.os.PowerManager pm = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+    pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "homehq:wake").acquire(10000);
+    setSleep(false, 0);
+  }
 
   // ---------- over-Wi-Fi updates ----------
   // A newer site/ is unpacked into files/site and used instead of the bundled copy. The old copy is

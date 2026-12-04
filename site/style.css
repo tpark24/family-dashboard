@@ -583,3 +583,6 @@ body.dark .icon-btn { background: var(--card); }
 .sc-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; border: 0; background: none; color: var(--ink); text-align: left; padding: 6px 0; font-size: 20px; }
 .sc-pick .muted { font-size: 15px; }
 #sc-list .btn.small { margin-left: 8px; }
+
+/* sleep mode */
+.sleep { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #000; z-index: 300; }

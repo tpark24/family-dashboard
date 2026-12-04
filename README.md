@@ -60,6 +60,9 @@ On Windows, run the script from Git Bash or WSL.
   If the new version doesn't start within 90 seconds, the frame goes back to the old one. This
   updates the dashboard only; kiosk (Java) changes still need `setup-frame.sh` over USB. It needs
   the repo to be public.
+- **Sleep mode:** ⚙️ → Sleep mode turns the screen off between two times (off by default). Tap the
+  dark screen to use it for 5 minutes. Screen-off and wake-up need the Build 48 frame app (USB);
+  older apps just show a black screen.
 - **Typing:** every text box opens in the top half of the screen so the keyboard never covers it.
 - **Stuck?** Hold two fingers still on the screen for 2 seconds for the frame menu (Wi-Fi, reload).
 

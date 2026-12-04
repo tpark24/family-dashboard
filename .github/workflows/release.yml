@@ -1,6 +1,7 @@
 name: Send a release to the frames
 # Publishing a GitHub release (any tag but "latest") makes it the over-Wi-Fi update: its site/ is
-# copied to the "latest" release as site.zip + version.json, the two files the frames read.
+# copied to the "latest" release as site.zip + version.json + app-update.apk, the files the frames read.
+# Bump kiosk/VERSION when the frame app (kiosk/) changes, so frames offer to install it.
 # The frames' download address is fixed to the "latest" tag, so this needs no change on the frames.
 on:
   release:
@@ -17,17 +18,27 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android build tools
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34" >/dev/null
+      - name: Build the frame app from this release
+        run: |
+          KIOSK_SITE="$PWD/site" KIOSK_KEYSTORE="$PWD/kiosk/family-dashboard.keystore" bash kiosk/build.sh
+          cp kiosk/build/homehq.apk app-update.apk
       - name: Package the dashboard
         env:
           NOTE: ${{ github.event.release.name }}
         run: |
           (cd site && zip -qr ../site.zip .)
-          node -e 'const fs=require("fs");const b=+fs.readFileSync("site/index.html","utf8").match(/Build (\d+)/)[1];fs.writeFileSync("version.json",JSON.stringify({build:b,note:process.env.NOTE,sha:process.env.GITHUB_SHA.slice(0,7)}))'
+          node -e 'const fs=require("fs");const b=+fs.readFileSync("site/index.html","utf8").match(/Build (\d+)/)[1];const app=+fs.readFileSync("kiosk/VERSION","utf8");fs.writeFileSync("version.json",JSON.stringify({build:b,app:app,note:process.env.NOTE,sha:process.env.GITHUB_SHA.slice(0,7)}))'
           cat version.json
       - name: Hand it to the frames
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          gh release upload "$TAG" site.zip version.json --clobber
-          gh release upload latest site.zip version.json --clobber
+          gh release upload "$TAG" site.zip version.json app-update.apk --clobber
+          gh release upload latest site.zip version.json app-update.apk --clobber

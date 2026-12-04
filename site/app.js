@@ -2317,7 +2317,21 @@
     $('upd-status').textContent = 'Downloading the update…';
     fetch('/__update').then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) throw new Error(d.error);
-      location.reload();
+      if (!updateInfo.app) return location.reload();
+      // A newer frame app too (older apps answer 404 here and just reload).
+      $('upd-status').textContent = 'Downloading the frame app…';
+      return fetch('/__update-app?code=' + updateInfo.app).then(function (r) { return r.ok ? r.json() : { ok: true }; }).then(function (a) {
+        if (a.ok && a.app) {
+          $('upd-status').textContent = 'Tap Install on the next screen. The dashboard comes back by itself.';
+          return;
+        }
+        if (a.error === 'unknown-sources') {
+          $('upd-go').disabled = false;
+          $('upd-status').textContent = 'One-time step: turn on “Unknown sources” on the screen that just opened, press Back, then tap Update now again.';
+          return;
+        }
+        location.reload();
+      });
     }).catch(function () {
       $('upd-go').disabled = false;
       $('upd-status').textContent = 'The update didn’t finish, so the frame is still on Build ' + BUILD + '. Try again later.';

@@ -503,6 +503,7 @@ public class MainActivity extends Activity {
       handler.post(() -> setSleep(sleep, wakeAt));
       return jsonResponse("{}");
     }
+    if (path.equals("/__update-app")) return jsonResponse(installAppUpdate(u.getQueryParameter("code")));
     if (path.equals("/__update")) return jsonResponse(installUpdate());
     if (path.equals("/__update-ok")) { confirmUpdate(); return jsonResponse("{}"); }
     if (path.equals("/__upload-info")) {
@@ -626,6 +627,43 @@ public class MainActivity extends Activity {
     try {
       if (cur.exists() && cur.lastModified() < getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime) deleteTree(cur);
     } catch (PackageManager.NameNotFoundException e) { /* can't happen for our own package */ }
+  }
+
+  // The frame app itself: the release's APK (same signing key), handed to Android's installer.
+  // shortcut: a file:// link works on Android 6-7 frames only; newer Android needs a FileProvider.
+  static final String APP_UPDATE_URL = "https://github.com/tpark24/family-dashboard/releases/download/latest/app-update.apk";
+
+  @SuppressWarnings("deprecation")
+  private synchronized String installAppUpdate(String code) {
+    try {
+      int want = Integer.parseInt(String.valueOf(code));
+      if (want <= getPackageManager().getPackageInfo(getPackageName(), 0).versionCode) return "{\"ok\":true,\"app\":false}";
+      ContentResolver cr = getContentResolver();
+      if (Settings.Secure.getInt(cr, Settings.Secure.INSTALL_NON_MARKET_APPS, 0) == 0) {
+        // Turns itself on when the setup granted WRITE_SECURE_SETTINGS; otherwise the person does it once.
+        try { Settings.Secure.putInt(cr, Settings.Secure.INSTALL_NON_MARKET_APPS, 1); } catch (SecurityException e) { /* not granted */ }
+      }
+      if (Settings.Secure.getInt(cr, Settings.Secure.INSTALL_NON_MARKET_APPS, 0) == 0) {
+        handler.post(() -> startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        return "{\"ok\":false,\"error\":\"unknown-sources\"}";
+      }
+      WebResourceResponse r = fetchRemote(APP_UPDATE_URL, "application/vnd.android.package-archive");
+      if (r.getStatusCode() != 200 || r.getData() == null) throw new IOException("download got " + r.getStatusCode());
+      File apk = new File(getExternalCacheDir(), "app-update.apk");
+      try (InputStream in = r.getData(); java.io.FileOutputStream o = new java.io.FileOutputStream(apk)) {
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+      }
+      final Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(apk), "application/vnd.android.package-archive")
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      handler.post(() -> startActivity(i));
+      Log.i(TAG, "App update downloaded; showing the installer");
+      return "{\"ok\":true,\"app\":true}";
+    } catch (Exception e) {
+      Log.w(TAG, "App update failed", e);
+      return "{\"ok\":false,\"error\":\"app\"}";
+    }
   }
 
   private synchronized void confirmUpdate() {

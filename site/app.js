@@ -1890,7 +1890,7 @@
   // ---------- sleep mode ----------
   // Times are minutes after midnight. The kiosk (Build 48 app and up) dims the backlight, lets the
   // screen turn off, and wakes it at sleepTo; older apps just get the black cover.
-  var asleep = false, wokeUntil = 0;
+  var asleep = false, wokeUntil = 0, testUntil = 0;
   function minutesNow() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
   function inSleepHours() {
     var m = minutesNow(), from = state.sleepFrom, to = state.sleepTo;
@@ -1903,14 +1903,14 @@
     return d.getTime();
   }
   function checkSleep() {
-    var want = state.sleepOn && inSleepHours() && Date.now() > wokeUntil;
+    var want = Date.now() < testUntil || (state.sleepOn && inSleepHours() && Date.now() > wokeUntil);
     if (want === asleep) return;
     asleep = want;
     $('sleep').classList.toggle('hidden', !want);
     if (want && isOpen('slideshow')) stopSlideshow();
-    if (IN_KIOSK) fetch('/__screen?sleep=' + (want ? '1&wake=' + nextWake() : '0')).catch(function () {});
+    if (IN_KIOSK) fetch('/__screen?sleep=' + (want ? '1&wake=' + (Date.now() < testUntil ? testUntil : nextWake()) : '0')).catch(function () {});
   }
-  function wakeAWhile() { wokeUntil = Date.now() + 5 * 60000; lastTouch = Date.now(); checkSleep(); }
+  function wakeAWhile() { testUntil = 0; wokeUntil = Date.now() + 5 * 60000; lastTouch = Date.now(); checkSleep(); }
   function renderSleepSettings() {
     var b = $('set-sleep');
     b.textContent = state.sleepOn ? 'On' : 'Off';
@@ -2575,6 +2575,14 @@
   $('sleep-from').addEventListener('change', function () { state.sleepFrom = +this.value; sleepChanged(); });
   $('sleep-to').addEventListener('change', function () { state.sleepTo = +this.value; sleepChanged(); });
   on('sleep', wakeAWhile);
+  // A one-minute sleep that wakes with the same alarm as the morning; a tap ends it sooner.
+  on('sleep-test', function () {
+    hide($('settings'));
+    testUntil = Date.now() + 60000;
+    wokeUntil = 0;
+    checkSleep();
+    setTimeout(checkSleep, 61000);
+  });
   (function fillHours() {
     ['set-night-from', 'set-night-to'].forEach(function (id) {
       for (var h = 0; h < 24; h++) { var o = el('option', null, hourLabel(h)); o.value = String(h); $(id).appendChild(o); }

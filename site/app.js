@@ -2322,7 +2322,7 @@
       $('upd-status').textContent = 'Downloading the frame app…';
       return fetch('/__update-app?code=' + updateInfo.app).then(function (r) { return r.ok ? r.json() : { ok: true }; }).then(function (a) {
         if (a.ok && a.app) {
-          $('upd-status').textContent = 'Tap Install on the next screen. The dashboard comes back by itself.';
+          $('upd-status').textContent = 'Tap Install on the next screen. If it then says App installed, tap Done.';
           return;
         }
         if (a.error === 'unknown-sources') {

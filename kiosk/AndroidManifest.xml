@@ -60,6 +60,13 @@
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
     </activity-alias>
+    <receiver
+        android:name=".UpdatedReceiver"
+        android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
     <!-- Off by default: opens the kiosk after boot on frames that keep their own Home app. -->
     <receiver
         android:name=".BootReceiver"

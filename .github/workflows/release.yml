@@ -1,0 +1,33 @@
+name: Send a release to the frames
+# Publishing a GitHub release (any tag but "latest") makes it the over-Wi-Fi update: its site/ is
+# copied to the "latest" release as site.zip + version.json, the two files the frames read.
+# The frames' download address is fixed to the "latest" tag, so this needs no change on the frames.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.event.release.tag_name != 'latest'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - name: Package the dashboard
+        env:
+          NOTE: ${{ github.event.release.name }}
+        run: |
+          (cd site && zip -qr ../site.zip .)
+          node -e 'const fs=require("fs");const b=+fs.readFileSync("site/index.html","utf8").match(/Build (\d+)/)[1];fs.writeFileSync("version.json",JSON.stringify({build:b,note:process.env.NOTE,sha:process.env.GITHUB_SHA.slice(0,7)}))'
+          cat version.json
+      - name: Hand it to the frames
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$TAG" site.zip version.json --clobber
+          gh release upload latest site.zip version.json --clobber

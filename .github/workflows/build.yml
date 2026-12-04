@@ -28,14 +28,12 @@ jobs:
           cp kiosk/build/homehq.apk kit/family-dashboard.apk
           cp setup-frame.sh kit/
           (cd kit && zip -q ../frame-kit.zip *)
-          # Over-Wi-Fi updates: the frames fetch these two files from the "latest" release.
-          (cd site && zip -qr ../site.zip .)
-          node -e 'const fs=require("fs");const b=+fs.readFileSync("site/index.html","utf8").match(/Build (\d+)/)[1];const note=process.argv[1].replace(/;?\s*Build \d+\s*$/,"");fs.writeFileSync("version.json",JSON.stringify({build:b,note:note,sha:process.env.GITHUB_SHA.slice(0,7)}))' "$(git log -1 --format=%s)"
-          cat version.json
       - name: Publish to the "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
+        # Only the USB kit. site.zip and version.json on this release are the over-Wi-Fi update and
+        # come from a published release (release.yml), so pushing to main doesn't update frames.
         run: |
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest frame-kit.zip kit/family-dashboard.apk kit/setup-frame.sh site.zip version.json \
-            --title "Frame kit (latest)" --notes "Built from ${GITHUB_SHA::7}. Download frame-kit.zip, unzip, and run ./setup-frame.sh with the frame plugged in."
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Frame kit (latest)" --notes "-"
+          gh release upload latest frame-kit.zip kit/family-dashboard.apk kit/setup-frame.sh --clobber
+          gh release edit latest --notes "Frame kit built from ${GITHUB_SHA::7}. Download frame-kit.zip, unzip, and run ./setup-frame.sh with the frame plugged in. The over-Wi-Fi update here (site.zip, version.json) comes from the newest published release."

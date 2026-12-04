@@ -54,7 +54,8 @@ On Windows, run the script from Git Bash or WSL.
   to-do, notes, photos, fun fact, countdown. The time sits centered at the top.
 - **Customize:** ⚙️ sets the color theme, accent, font, text size, sound (the frame's speaker volume, with a Test chime) and night mode.
 - **Updates:** each night (and from ⚙️ → Check for updates) the frame looks at the `latest` release
-  on GitHub. When `version.json` there has a higher build, ⚙️ gets a dot and Settings shows
+  on GitHub. Publishing a GitHub release (any tag) copies its `site/` there as `site.zip` and
+  `version.json`; pushing to main only rebuilds the USB kit. When `version.json` has a higher build, ⚙️ gets a dot and Settings shows
   "Update available". Update now downloads `site.zip` and reloads; settings, photos and notes stay.
   If the new version doesn't start within 90 seconds, the frame goes back to the old one. This
   updates the dashboard only; kiosk (Java) changes still need `setup-frame.sh` over USB. It needs

@@ -2253,8 +2253,44 @@
       $('set-vol').value = d.v;
     }).catch(function () { row.classList.add('hidden'); });
   }
+  // Over-Wi-Fi updates: CI publishes version.json and site.zip on the "latest" release for each push to main.
+  var BUILD = +(document.querySelector('.hint.build').textContent.match(/\d+/) || [0])[0];
+  var VERSION_URL = 'https://github.com/tpark24/family-dashboard/releases/download/latest/version.json';
+  var updateInfo = null, lastUpdateCheck = '';
+  function checkUpdate(byHand) {
+    if (!IN_KIOSK) { $('upd-status').textContent = 'Updates work on the frame only.'; return; }
+    if (byHand) $('upd-status').textContent = 'Checking…';
+    fetch('/__page?u=' + encodeURIComponent(VERSION_URL)).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (v) {
+      updateInfo = v.build > BUILD ? v : null;
+      $('btn-settings').classList.toggle('has-update', !!updateInfo);
+      renderUpdate();
+    }).catch(function () {
+      if (byHand) $('upd-status').textContent = 'Couldn’t reach GitHub. Check the Wi-Fi and try again.';
+    });
+  }
+  function renderUpdate() {
+    $('upd-status').textContent = updateInfo
+      ? 'Update available: Build ' + updateInfo.build + (updateInfo.note ? ', ' + updateInfo.note : '') + '. Your settings, photos and notes stay.'
+      : 'You’re up to date (Build ' + BUILD + ').';
+    $('upd-go').classList.toggle('hidden', !updateInfo);
+  }
+  function installUpdate() {
+    $('upd-go').disabled = true;
+    $('upd-status').textContent = 'Downloading the update…';
+    fetch('/__update').then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) throw new Error(d.error);
+      location.reload();
+    }).catch(function () {
+      $('upd-go').disabled = false;
+      $('upd-status').textContent = 'The update didn’t finish, so the frame is still on Build ' + BUILD + '. Try again later.';
+    });
+  }
   function openSettings() {
     loadVolume();
+    if (updateInfo) renderUpdate();
     $('set-name').value = state.name;
     $('set-idle').value = String(state.idleMin);
     $('set-slide').value = String(state.slideSec);
@@ -2580,6 +2616,8 @@
   on('tm-alarm-done', stopAlarm);
   $('set-vol').addEventListener('change', function () { fetch('/__volume?v=' + this.value).then(chime, chime); });
   on('vol-test', chime);
+  on('upd-check', function () { checkUpdate(true); });
+  on('upd-go', installUpdate);
   on('tm-alarm-again', function () { stopAlarm(); startTimer(state.timer.total); });
   on('nw-tab-srcs', function () { newsTab('srcs'); });
   on('nw-prev', function () { nwListPage--; renderNewsList(); });
@@ -2648,6 +2686,12 @@
   setInterval(function () { tickClock(); tickTimer(); }, 1000);
   setInterval(function () { renderHeader(); applyLook(); }, 60000);
   setInterval(checkIdle, 15000);
+  // The new version tells the frame it started fine; otherwise the frame goes back to the old one.
+  if (IN_KIOSK) { fetch('/__update-ok').catch(function () {}); setTimeout(function () { checkUpdate(false); }, 60000); }
+  setInterval(function () {
+    var d = new Date(), day = d.toDateString();
+    if (d.getHours() === 3 && lastUpdateCheck !== day) { lastUpdateCheck = day; checkUpdate(false); }
+  }, 10 * 60000);
   setInterval(refreshCalendars, 15 * 60000);
   setInterval(refreshWeather, 30 * 60000);
   refreshWeather();

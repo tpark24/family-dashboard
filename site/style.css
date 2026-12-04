@@ -93,6 +93,8 @@ body.editing .edit-bar { display: flex; }
 .icon-btn:active { transform: scale(0.95); }
 .icon-btn svg { width: 34px; height: 34px; display: block; margin: 0 auto; }
 .icon-btn.svg { color: var(--accent); }
+.icon-btn.has-update { position: relative; }
+.icon-btn.has-update::after { content: ''; position: absolute; top: 6px; right: 6px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid var(--card); }
 
 /* ---------- buttons ---------- */
 .btn {

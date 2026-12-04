@@ -53,6 +53,12 @@ On Windows, run the script from Git Bash or WSL.
   chips at the top to add. Boxes snap to a 6×4 grid and can never go off screen. Boxes: calendar,
   to-do, notes, photos, fun fact, countdown. The time sits centered at the top.
 - **Customize:** ⚙️ sets the color theme, accent, font, text size, sound (the frame's speaker volume, with a Test chime) and night mode.
+- **Updates:** each night (and from ⚙️ → Check for updates) the frame looks at the `latest` release
+  on GitHub. When `version.json` there has a higher build, ⚙️ gets a dot and Settings shows
+  "Update available". Update now downloads `site.zip` and reloads; settings, photos and notes stay.
+  If the new version doesn't start within 90 seconds, the frame goes back to the old one. This
+  updates the dashboard only; kiosk (Java) changes still need `setup-frame.sh` over USB. It needs
+  the repo to be public.
 - **Typing:** every text box opens in the top half of the screen so the keyboard never covers it.
 - **Stuck?** Hold two fingers still on the screen for 2 seconds for the frame menu (Wi-Fi, reload).
 

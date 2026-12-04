@@ -210,6 +210,8 @@ public class MainActivity extends Activity {
         | WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
     startUploadServer();
+    if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_UPDATE_PENDING, false)) handler.postDelayed(this::rollbackIfUnconfirmed, UPDATE_CONFIRM_MS);
+    else dropUpdateOlderThanApp();
 
     web = new WebView(this);
     WebSettings s = web.getSettings();
@@ -492,6 +494,8 @@ public class MainActivity extends Activity {
       String json = "{\"v\":" + am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) + ",\"max\":" + max + "}";
       return new WebResourceResponse("application/json", "utf-8", 200, "OK", h, new ByteArrayInputStream(json.getBytes()));
     }
+    if (path.equals("/__update")) return jsonResponse(installUpdate());
+    if (path.equals("/__update-ok")) { confirmUpdate(); return jsonResponse("{}"); }
     if (path.equals("/__upload-info")) {
       Map<String, String> h = new HashMap<>();
       h.put("Cache-Control", "no-cache");
@@ -506,7 +510,7 @@ public class MainActivity extends Activity {
       return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, null);
     }
     try {
-      InputStream in = getAssets().open(LOCAL_ASSETS + path);
+      InputStream in = openSite(path);
       return new WebResourceResponse(mimeFor(path), "utf-8", 200, "OK", headers, in);
     } catch (IOException e) {
       Log.w(TAG, "No bundled file for " + path);
@@ -516,8 +520,100 @@ public class MainActivity extends Activity {
 
   private UploadServer uploads;
 
+  // ---------- over-Wi-Fi updates ----------
+  // A newer site/ is unpacked into files/site and used instead of the bundled copy. The old copy is
+  // kept in files/site.old until the new page reports in (/__update-ok); if it doesn't within
+  // UPDATE_CONFIRM_MS, the frame goes back to the old copy. Kiosk (Java) changes still need a USB install.
+  static final String UPDATE_URL = "https://github.com/tpark24/family-dashboard/releases/download/latest/site.zip";
+  static final String PREF_UPDATE_PENDING = "update_pending";
+  static final long UPDATE_CONFIRM_MS = 90000;
+
+  private File siteDir(String name) { return new File(getFilesDir(), name); }
+
+  private InputStream openSite(String path) throws IOException {
+    File dir = siteDir("site");
+    if (new File(dir, "index.html").isFile()) return new FileInputStream(new File(dir, path));
+    return getAssets().open(LOCAL_ASSETS + path);
+  }
+
+  private static void deleteTree(File f) {
+    File[] kids = f.listFiles();
+    if (kids != null) for (File k : kids) deleteTree(k);
+    f.delete();
+  }
+
+  private WebResourceResponse jsonResponse(String json) {
+    Map<String, String> h = new HashMap<>();
+    h.put("Cache-Control", "no-cache");
+    return new WebResourceResponse("application/json", "utf-8", 200, "OK", h, new ByteArrayInputStream(json.getBytes()));
+  }
+
+  private synchronized String installUpdate() {
+    File next = siteDir("site.new"), cur = siteDir("site"), old = siteDir("site.old");
+    deleteTree(next);
+    try {
+      WebResourceResponse r = fetchRemote(UPDATE_URL, "application/zip");
+      if (r.getStatusCode() != 200 || r.getData() == null) throw new IOException("download got " + r.getStatusCode());
+      String root = next.getCanonicalPath() + File.separator;
+      byte[] buf = new byte[8192];
+      try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(r.getData())) {
+        java.util.zip.ZipEntry e;
+        while ((e = z.getNextEntry()) != null) {
+          File f = new File(next, e.getName());
+          if (!f.getCanonicalPath().startsWith(root)) throw new IOException("bad zip entry " + e.getName());
+          if (e.isDirectory()) { f.mkdirs(); continue; }
+          f.getParentFile().mkdirs();
+          try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) {
+            int n;
+            while ((n = z.read(buf)) > 0) o.write(buf, 0, n);
+          }
+        }
+      }
+      if (!new File(next, "index.html").isFile() || !new File(next, "app.js").isFile()) throw new IOException("update is missing files");
+      // site.old empty-but-present marks "go back to the bundled copy".
+      deleteTree(old);
+      if (cur.exists()) { if (!cur.renameTo(old)) throw new IOException("couldn't move the old version"); }
+      else old.mkdirs();
+      if (!next.renameTo(cur)) { old.renameTo(cur); throw new IOException("couldn't move the new version"); }
+      getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_UPDATE_PENDING, true).commit();
+      handler.postDelayed(this::rollbackIfUnconfirmed, UPDATE_CONFIRM_MS);
+      Log.i(TAG, "Update installed");
+      return "{\"ok\":true}";
+    } catch (IOException e) {
+      Log.w(TAG, "Update failed", e);
+      deleteTree(next);
+      return "{\"ok\":false,\"error\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}";
+    }
+  }
+
+  // A USB install brings its own, newer site; an update downloaded before it would hide it.
+  private void dropUpdateOlderThanApp() {
+    File cur = siteDir("site");
+    try {
+      if (cur.exists() && cur.lastModified() < getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime) deleteTree(cur);
+    } catch (PackageManager.NameNotFoundException e) { /* can't happen for our own package */ }
+  }
+
+  private synchronized void confirmUpdate() {
+    android.content.SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+    if (!p.getBoolean(PREF_UPDATE_PENDING, false)) return;
+    p.edit().putBoolean(PREF_UPDATE_PENDING, false).commit();
+    deleteTree(siteDir("site.old"));
+  }
+
+  private synchronized void rollbackIfUnconfirmed() {
+    android.content.SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+    if (!p.getBoolean(PREF_UPDATE_PENDING, false)) return;
+    Log.w(TAG, "New version never started; going back to the old one");
+    File cur = siteDir("site"), old = siteDir("site.old");
+    deleteTree(cur);
+    if (new File(old, "index.html").isFile()) old.renameTo(cur); else deleteTree(old);
+    p.edit().putBoolean(PREF_UPDATE_PENDING, false).commit();
+    web.reload();
+  }
+
   private byte[] readAsset(String path) throws IOException {
-    InputStream in = getAssets().open(LOCAL_ASSETS + path);
+    InputStream in = openSite(path);
     java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
     byte[] buf = new byte[8192];
     int n;

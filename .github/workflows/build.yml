@@ -28,10 +28,14 @@ jobs:
           cp kiosk/build/homehq.apk kit/family-dashboard.apk
           cp setup-frame.sh kit/
           (cd kit && zip -q ../frame-kit.zip *)
+          # Over-Wi-Fi updates: the frames fetch these two files from the "latest" release.
+          (cd site && zip -qr ../site.zip .)
+          node -e 'const fs=require("fs");const b=+fs.readFileSync("site/index.html","utf8").match(/Build (\d+)/)[1];const note=process.argv[1].replace(/;?\s*Build \d+\s*$/,"");fs.writeFileSync("version.json",JSON.stringify({build:b,note:note,sha:process.env.GITHUB_SHA.slice(0,7)}))' "$(git log -1 --format=%s)"
+          cat version.json
       - name: Publish to the "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest frame-kit.zip kit/family-dashboard.apk kit/setup-frame.sh \
+          gh release create latest frame-kit.zip kit/family-dashboard.apk kit/setup-frame.sh site.zip version.json \
             --title "Frame kit (latest)" --notes "Built from ${GITHUB_SHA::7}. Download frame-kit.zip, unzip, and run ./setup-frame.sh with the frame plugged in."

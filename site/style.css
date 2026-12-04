@@ -590,3 +590,13 @@ body.dark .icon-btn { background: var(--card); }
 /* stock search results */
 #st-results .st-pick { display: flex; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 #st-results .st-pick b { min-width: 90px; }
+
+/* full weather page */
+.sheet-card.wx-page-card { width: 1180px; }
+.wx-page-now { display: flex; align-items: center; margin-bottom: 16px; }
+.wx-page-what { margin-left: 18px; }
+.wx-week { display: flex; justify-content: space-between; }
+.wx-week-day { flex: 1; margin: 0 4px; padding: 10px 4px; border: 2px solid var(--line); border-radius: 16px; background: var(--field); color: var(--ink); font: inherit; font-size: 18px; text-align: center; }
+.wx-week-day.on { border-color: var(--accent); }
+.wx-hourly { display: flex; flex-wrap: wrap; margin-top: 12px; padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 17px; text-align: center; }
+.wx-hourly .wx-hour { width: 8.33%; padding: 6px 0; }

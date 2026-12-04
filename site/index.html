@@ -165,7 +165,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 54</p>
+        <p class="hint build">Build 55</p>
       </div>
     </div>
   </div>
@@ -361,6 +361,19 @@
       <div class="row-right">
         <button class="btn ghost" id="wx-search">Set location</button>
         <button class="btn" id="wx-close">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full weather page: the week across the top, tap a day for its hours -->
+  <div id="wx-page" class="sheet hidden">
+    <div class="sheet-card small wx-page-card">
+      <div id="wx-page-now" class="wx-page-now"></div>
+      <div id="wx-week" class="wx-week"></div>
+      <div id="wx-hourly" class="wx-hourly hidden"></div>
+      <div class="row-right">
+        <button class="btn ghost" id="wx-page-settings">Location &amp; units</button>
+        <button class="btn" id="wx-page-close">Done</button>
       </div>
     </div>
   </div>

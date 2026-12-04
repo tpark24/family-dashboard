@@ -322,7 +322,9 @@
       renderCountdown();
     },
     weather: function (box) {
-      box.addEventListener('click', openWeather);
+      box.addEventListener('click', function () {
+        if (state.weather.lat !== null && wxData) openWeatherPage(); else openWeather();
+      });
       box.appendChild(el('div', 'wx-body'));
       renderWeather();
     },
@@ -485,6 +487,49 @@
   function clock(t, hourOnly) {
     var m = t.split(/[-T:]/), h = +m[3], mins = m[4];
     return hourOnly ? hourLabel(h) : new Date(2000, 0, 1, h, +mins).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+  // ---------- full weather page ----------
+  var wxPageDay = -1;
+  function openWeatherPage() {
+    wxPageDay = -1;
+    renderWeatherPage();
+    show($('wx-page'));
+  }
+  function renderWeatherPage() {
+    var d = wxData.d, daily = d.daily, now = wx(d.current.weather_code), top = $('wx-page-now');
+    top.innerHTML = '';
+    top.appendChild(el('span', 'wx-icon', now[0]));
+    top.appendChild(el('span', 'wx-temp', Math.round(d.current.temperature_2m) + '°'));
+    var t = el('div', 'wx-page-what');
+    t.appendChild(el('div', 'wx-desc', now[1] + ' · Feels ' + Math.round(d.current.apparent_temperature) + '°'));
+    t.appendChild(el('div', 'wx-place muted', state.weather.name));
+    top.appendChild(t);
+    var week = $('wx-week');
+    week.innerHTML = '';
+    for (var i = 0; i < 7 && i < daily.time.length; i++) {
+      var p = daily.time[i].split('-'), b = el('button', 'wx-week-day' + (i === wxPageDay ? ' on' : ''));
+      b.appendChild(el('div', 'muted', i === 0 ? 'Today' : new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString([], { weekday: 'short' })));
+      b.appendChild(el('div', 'wx-day-icon', wx(daily.weather_code[i])[0]));
+      b.appendChild(el('div', null, Math.round(daily.temperature_2m_max[i]) + '° / ' + Math.round(daily.temperature_2m_min[i]) + '°'));
+      if (daily.precipitation_probability_max && daily.precipitation_probability_max[i] >= 20) b.appendChild(el('div', 'wx-rain', '💧' + daily.precipitation_probability_max[i] + '%'));
+      b.addEventListener('click', (function (i) { return function () { wxPageDay = wxPageDay === i ? -1 : i; renderWeatherPage(); }; })(i));
+      week.appendChild(b);
+    }
+    // The chosen day's hours (today's from now on); tapping the same day again hides them.
+    var hourly = $('wx-hourly');
+    hourly.innerHTML = '';
+    hourly.classList.toggle('hidden', wxPageDay < 0);
+    if (wxPageDay < 0 || !d.hourly) return;
+    var day = daily.time[wxPageDay], nowMs = Date.now() - 3600000;
+    d.hourly.time.forEach(function (h, k) {
+      if (h.slice(0, 10) !== day || localTime(h) < nowMs) return;
+      var c = el('div', 'wx-hour');
+      c.appendChild(el('div', 'muted', clock(h, true)));
+      c.appendChild(el('div', 'wx-day-icon', wx(d.hourly.weather_code[k])[0]));
+      c.appendChild(el('div', null, Math.round(d.hourly.temperature_2m[k]) + '°'));
+      c.appendChild(el('div', 'wx-rain', d.hourly.precipitation_probability[k] >= 20 ? '💧' + d.hourly.precipitation_probability[k] + '%' : ''));
+      hourly.appendChild(c);
+    });
   }
   function openWeather() {
     $('wx-results').innerHTML = '';
@@ -2541,7 +2586,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view') || isOpen('cb-dialog') || isOpen('st-dialog') || isOpen('nw-dialog') || isOpen('tm-dialog') || isOpen('tm-alarm');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('wx-page') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view') || isOpen('cb-dialog') || isOpen('st-dialog') || isOpen('nw-dialog') || isOpen('tm-dialog') || isOpen('tm-alarm');
     if (!busy && !asleep && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -2691,6 +2736,8 @@
     refreshWeather();
   });
   on('wx-close', function () { hide($('wx-dialog')); });
+  on('wx-page-close', function () { hide($('wx-page')); });
+  on('wx-page-settings', function () { hide($('wx-page')); openWeather(); });
   on('sp-add', pickLeague);
   on('st-add', addStock);
   on('sp-tape', function () {

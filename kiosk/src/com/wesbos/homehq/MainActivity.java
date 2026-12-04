@@ -503,6 +503,11 @@ public class MainActivity extends Activity {
       handler.post(() -> setSleep(sleep, wakeAt));
       return jsonResponse("{}");
     }
+    if (path.equals("/__app")) {
+      try {
+        return jsonResponse("{\"code\":" + getPackageManager().getPackageInfo(getPackageName(), 0).versionCode + "}");
+      } catch (PackageManager.NameNotFoundException e) { return jsonResponse("{}"); }
+    }
     if (path.equals("/__update-app")) return jsonResponse(installAppUpdate(u.getQueryParameter("code")));
     if (path.equals("/__update")) return jsonResponse(installUpdate());
     if (path.equals("/__update-ok")) { confirmUpdate(); return jsonResponse("{}"); }

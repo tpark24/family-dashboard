@@ -2339,6 +2339,10 @@
   }
   function openSettings() {
     loadVolume();
+    // Shows the frame app's version next to the build (apps before version 6 don't answer).
+    if (IN_KIOSK) fetch('/__app').then(function (r) { return r.json(); }).then(function (a) {
+      if (a.code) document.querySelector('.hint.build').textContent = 'Build ' + BUILD + ' · App ' + a.code;
+    }).catch(function () {});
     renderSleepSettings();
     if (updateInfo) renderUpdate();
     $('set-name').value = state.name;

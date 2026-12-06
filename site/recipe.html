@@ -53,7 +53,7 @@
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     // Shared text often has the recipe's title before the link; take the first link in the box.
-    const m = $('url').value.match(album ? /https:\/\/(www\.)?icloud\.com\/sharedalbum\/\S*#\w+/i : /https?:\/\/\S+/i);
+    const m = $('url').value.match(album ? /https:\/\/[\w.]*icloud\.com\/(sharedalbum\/\S*#|shared\/album\/|photos\/#\/sc,)\w+/i : /https?:\/\/\S+/i);
     if (!m) { $('status').className = ''; $('status').textContent = album ? 'That should be a shared album link like https://www.icloud.com/sharedalbum/#B0…' : 'That should be a link starting with https://'; return; }
     $('send').disabled = true;
     $('status').className = '';

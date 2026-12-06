@@ -2414,9 +2414,10 @@
   }
   // ---------- iCloud shared album ----------
   // The frame app copies the album into its Pictures folder, so it mixes with the other photos.
-  // Takes the Public Website link (https://www.icloud.com/sharedalbum/#B0aB…) or just its code.
+  // Takes the album's link in any of Apple's forms (icloud.com/sharedalbum/#B0aB…,
+  // photos.icloud.com/shared/album/09…, icloud.com/photos/#/sc,09…) or just its code.
   function albumToken(text) {
-    var m = String(text).match(/sharedalbum\/[^#]*#([A-Za-z0-9]+)/) || String(text).trim().match(/^#?([A-Za-z0-9]{8,40})$/);
+    var m = String(text).match(/(?:sharedalbum\/[^#]*#|shared\/album\/|#\/sc,)([A-Za-z0-9]+)/) || String(text).trim().match(/^#?([A-Za-z0-9]{8,40})$/);
     return m ? m[1] : '';
   }
   function syncAlbum() {

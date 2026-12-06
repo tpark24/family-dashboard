@@ -820,7 +820,8 @@ public class MainActivity extends Activity {
     if (sync && !albumRunning) {
       albumRunning = true;
       new Thread(() -> {
-        try { albumStatus = syncAlbum(token); }
+        // Classic Shared Album codes start with A or B; newer shared collections use a short GUID.
+        try { albumStatus = token.matches("[AB].*") ? syncAlbum(token) : syncCollection(token); }
         catch (Exception e) { Log.w(TAG, "Album sync failed", e); albumStatus = "{\"error\":\"" + e.getClass().getSimpleName() + "\"}"; }
         finally { albumRunning = false; }
       }).start();
@@ -881,23 +882,100 @@ public class MainActivity extends Activity {
         File out = name == null ? null : new File(ALBUM_DIR, name);
         if (out == null || out.isFile()) continue;
         org.json.JSONObject loc = items.getJSONObject(sum);
-        WebResourceResponse r = fetchRemote("https://" + loc.getString("url_location") + loc.getString("url_path"), "image/jpeg");
-        if (r.getStatusCode() != 200 || r.getData() == null) continue;
-        File tmp = new File(ALBUM_DIR, "." + name);
-        try (InputStream in = r.getData(); java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
-          byte[] buf = new byte[16384];
-          int n;
-          while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
-        }
-        if (tmp.renameTo(out)) added++;
+        if (saveImage("https://" + loc.getString("url_location") + loc.getString("url_path"), out)) added++;
       }
     }
     Log.i(TAG, "Album synced: " + want.size() + " photos, " + added + " new");
     return "{\"count\":" + want.size() + ",\"added\":" + added + ",\"name\":" + org.json.JSONObject.quote(stream.optString("streamName")) + "}";
   }
 
+  /**
+   * Newer iCloud shared albums ("shared collections", photos.icloud.com/shared/album/<guid>): the
+   * same public CloudKit calls icloud.com's album page makes, with no sign-in. Takes each photo's
+   * ~2048 px JPEG (an edit's own copy when there is one); skips videos, hidden and deleted photos.
+   */
+  private String syncCollection(String guid) throws Exception {
+    String base = "/database/1/com.apple.photos.cloud/production/";
+    org.json.JSONObject res = new org.json.JSONObject(post("https://ckdatabasews.icloud.com" + base + "public/records/resolve?remapEnums=true",
+        "{\"shortGUIDs\":[{\"value\":" + org.json.JSONObject.quote(guid) + ",\"shouldFetchRootRecord\":true}]}"))
+        .getJSONArray("results").getJSONObject(0);
+    org.json.JSONObject zone = res.getJSONObject("zoneID"), anon = res.getJSONObject("anonymousPublicAccess");
+    org.json.JSONObject title = res.optJSONObject("share") == null ? null
+        : res.getJSONObject("share").optJSONObject("fields") == null ? null
+        : res.getJSONObject("share").getJSONObject("fields").optJSONObject("cloudkit.title");
+    String list = anon.getString("databasePartition").replace(":443", "") + base + "shared/changes/zone?remapEnums=true&sharing_url_key="
+        + Uri.encode(guid) + "&publicAccessAuthToken=" + Uri.encode(anon.getString("token"));
+    Map<String, org.json.JSONObject> masters = new HashMap<>(), assets = new HashMap<>();
+    String sync = null;
+    for (int page = 0; page < 100; page++) {
+      org.json.JSONObject z = new org.json.JSONObject().put("zoneID", zone);
+      if (sync != null) z.put("syncToken", sync);
+      org.json.JSONObject r = new org.json.JSONObject(post(list, new org.json.JSONObject().put("zones", new org.json.JSONArray().put(z)).toString()))
+          .getJSONArray("zones").getJSONObject(0);
+      org.json.JSONArray recs = r.optJSONArray("records");
+      for (int i = 0; recs != null && i < recs.length(); i++) {
+        org.json.JSONObject rec = recs.getJSONObject(i);
+        String type = rec.optString("recordType"), name = rec.optString("recordName");
+        Map<String, org.json.JSONObject> into = "CPLMaster".equals(type) ? masters : "CPLAsset".equals(type) ? assets : null;
+        if (into == null) continue;
+        if (rec.optBoolean("deleted")) into.remove(name); else into.put(name, rec.optJSONObject("fields"));
+      }
+      sync = r.optString("syncToken", null);
+      if (!r.optBoolean("moreComing")) break;
+    }
+    Map<String, String> want = new HashMap<>(); // file name -> download URL
+    for (Map.Entry<String, org.json.JSONObject> e : assets.entrySet()) {
+      org.json.JSONObject a = e.getValue();
+      if (a == null || want.size() >= ALBUM_MAX || num(a, "isHidden") != 0 || num(a, "trashReason") != 0 || num(a, "duration") > 0) continue;
+      org.json.JSONObject ref = a.optJSONObject("masterRef");
+      org.json.JSONObject m = ref == null ? null : masters.get(ref.getJSONObject("value").optString("recordName"));
+      if (m == null) continue;
+      Object it = m.opt("itemType");
+      String kind = it instanceof org.json.JSONObject ? ((org.json.JSONObject) it).optString("value") : String.valueOf(it);
+      if (!(kind.equals("public.jpeg") || kind.equals("public.heic") || kind.equals("public.png"))) continue;
+      org.json.JSONObject jpg = a.has("resJPEGMedRes") ? a.getJSONObject("resJPEGMedRes") : m.optJSONObject("resJPEGMedRes");
+      if (jpg == null) continue;
+      // The links are signed and expire, so they're used right away and never stored.
+      want.put(e.getKey().replaceAll("[^A-Za-z0-9_-]", "_") + ".jpg", jpg.getJSONObject("value").getString("downloadURL").replace("${f}", "photo.jpg"));
+    }
+    ALBUM_DIR.mkdirs();
+    File[] have = ALBUM_DIR.listFiles();
+    if (have != null) for (File f : have) if (!want.containsKey(f.getName())) f.delete();
+    int added = 0;
+    for (Map.Entry<String, String> e : want.entrySet()) {
+      File out = new File(ALBUM_DIR, e.getKey());
+      if (!out.isFile() && saveImage(e.getValue(), out)) added++;
+    }
+    Log.i(TAG, "Shared collection synced: " + want.size() + " photos, " + added + " new");
+    return "{\"count\":" + want.size() + ",\"added\":" + added + ",\"name\":" + org.json.JSONObject.quote(title == null ? "" : title.optString("value")) + "}";
+  }
+
+  private static long num(org.json.JSONObject fields, String key) {
+    Object f = fields.opt(key); // CloudKit wraps values as {"value": …, "type": …}
+    if (f instanceof org.json.JSONObject) f = ((org.json.JSONObject) f).opt("value");
+    return f instanceof Number ? ((Number) f).longValue() : 0;
+  }
+
+  /** Downloads to a hidden temp file first, so the slideshow never shows half a photo. */
+  private boolean saveImage(String url, File out) throws IOException {
+    WebResourceResponse r = fetchRemote(url, "image/jpeg");
+    if (r.getStatusCode() != 200 || r.getData() == null) return false;
+    File tmp = new File(out.getParentFile(), "." + out.getName());
+    try (InputStream in = r.getData(); java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+      byte[] buf = new byte[16384];
+      int n;
+      while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+    }
+    return tmp.renameTo(out);
+  }
+
   private String postJson(String host, String token, String what, String body) throws IOException, GeneralSecurityException {
-    HttpsURLConnection c = (HttpsURLConnection) new URL("https://" + host + "/" + token + "/sharedstreams/" + what).openConnection();
+    return post("https://" + host + "/" + token + "/sharedstreams/" + what, body);
+  }
+
+  private String post(String url, String body) throws IOException, GeneralSecurityException {
+    HttpsURLConnection c = (HttpsURLConnection) new URL(url).openConnection();
+    c.setRequestProperty("Origin", "https://www.icloud.com");
     c.setSSLSocketFactory(tls());
     c.setConnectTimeout(15000);
     c.setReadTimeout(30000);

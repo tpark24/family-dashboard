@@ -128,7 +128,7 @@
           <div class="row" id="album-row">iCloud shared album
             <span><button class="btn ghost small" id="album-remove">Remove</button> <button class="btn ghost" id="album-set">Add album link</button></span>
           </div>
-          <p class="hint" id="album-msg">In the Photos app on an iPhone, open the shared album, tap the people icon, turn on Public Website and copy the link.</p>
+          <p class="hint" id="album-msg">Show an iCloud shared album's photos along with your own. Tap Add album link for the steps.</p>
           <label class="row">Start the slideshow after
             <select id="set-idle">
               <option value="1">1 minute</option>
@@ -169,7 +169,7 @@
           <p class="hint">Reset erases your calendars, to-dos and settings, and starts the welcome tour again.</p>
         </section>
         <!-- Bump by 1 every time a new version is installed on a frame. -->
-        <p class="hint build">Build 56</p>
+        <p class="hint build">Build 57</p>
       </div>
     </div>
   </div>
@@ -202,6 +202,27 @@
       <div class="row-right">
         <button class="btn ghost" id="cal-cancel">Cancel</button>
         <button class="btn" id="cal-save">Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iCloud shared album: how to find the link, then type it -->
+  <div id="album-dialog" class="sheet hidden">
+    <div class="sheet-card small">
+      <h2>Add an iCloud shared album</h2>
+      <p>The frame shows the album's photos alongside your own and checks it for new ones every few hours.</p>
+      <h3>How do I find the link?</h3>
+      <ol class="album-steps">
+        <li>On an iPhone or iPad, open the <b>Photos</b> app and tap <b>Albums</b>.</li>
+        <li>Under <i>Shared Albums</i>, open the album you want on the frame. You need to be its owner.</li>
+        <li>Tap the <b>people icon</b> at the top (on a Mac: the album's <i>Shared Album Settings</i>).</li>
+        <li>Turn on <b>Public Website</b>. A link appears under it.</li>
+        <li>Tap <b>Share Link</b>, then <b>Copy</b>. It looks like <i>https://www.icloud.com/sharedalbum/#B0aB1cD2eF3</i>.</li>
+      </ol>
+      <p class="hint">You only need the code after the <b>#</b>, so you can type just that. Or paste the whole link on your phone: tap <b>+ Connect a calendar</b>, scan the code, and paste it there.</p>
+      <div class="row-right">
+        <button class="btn ghost" id="album-cancel">Cancel</button>
+        <button class="btn" id="album-type">Type the link</button>
       </div>
     </div>
   </div>

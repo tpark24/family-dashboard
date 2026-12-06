@@ -600,3 +600,7 @@ body.dark .icon-btn { background: var(--card); }
 .wx-week-day.on { border-color: var(--accent); }
 .wx-hourly { display: flex; flex-wrap: wrap; margin-top: 12px; padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 17px; text-align: center; }
 .wx-hourly .wx-hour { width: 8.33%; padding: 6px 0; }
+
+/* shared album help */
+.album-steps { margin: 0 0 10px; padding-left: 28px; }
+.album-steps li { margin-bottom: 6px; }

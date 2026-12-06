@@ -2624,7 +2624,7 @@
     lastTouch = Date.now();
   }
   function checkIdle() {
-    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('wx-page') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view') || isOpen('cb-dialog') || isOpen('st-dialog') || isOpen('nw-dialog') || isOpen('tm-dialog') || isOpen('tm-alarm');
+    var busy = editMode || isOpen('cd-dialog') || isOpen('guide') || isOpen('cal-dialog') || isOpen('note-editor') || isOpen('typer') || isOpen('qr-dialog') || isOpen('photos-dialog') || isOpen('cal-range-dialog') || isOpen('carousel-dialog') || isOpen('wx-dialog') || isOpen('wx-page') || isOpen('album-dialog') || isOpen('sp-dialog') || isOpen('photo-del-dialog') || isOpen('recipe-qr-dialog') || isOpen('recipe-view') || isOpen('cb-dialog') || isOpen('st-dialog') || isOpen('nw-dialog') || isOpen('tm-dialog') || isOpen('tm-alarm');
     if (!busy && !asleep && state.idleMin > 0 && Date.now() - lastTouch > state.idleMin * 60000) startSlideshow();
   }
 
@@ -2704,8 +2704,10 @@
   $('sleep-from').addEventListener('change', function () { state.sleepFrom = +this.value; sleepChanged(); });
   $('sleep-to').addEventListener('change', function () { state.sleepTo = +this.value; sleepChanged(); });
   on('sleep', wakeAWhile);
-  on('album-set', function () {
-    hide($('settings'));
+  on('album-set', function () { hide($('settings')); show($('album-dialog')); });
+  on('album-cancel', function () { hide($('album-dialog')); openSettings(); });
+  on('album-type', function () {
+    hide($('album-dialog'));
     openTyper('Paste or type the shared album link (or the code after #)', 'Save', function (text) { setAlbum(text); openSettings(); });
   });
   on('album-remove', function () {

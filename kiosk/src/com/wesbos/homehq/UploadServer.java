@@ -31,9 +31,9 @@ final class UploadServer extends Thread {
   static final int MAX_CALENDAR_BYTES = 8192;
 
   private final String key;
-  private final byte[] page;
-  private final byte[] calendarPage;
-  private final byte[] recipePage;
+  private volatile byte[] page;
+  private volatile byte[] calendarPage;
+  private volatile byte[] recipePage;
   private ServerSocket server;
   // Calendars sent from a phone, waiting for the dashboard to pick them up (JSON objects).
   // shortcut: kept in memory only, so one sent just before the app restarts is lost; resend it.
@@ -43,6 +43,13 @@ final class UploadServer extends Thread {
     super("upload-server");
     setDaemon(true);
     this.key = key;
+    this.page = page;
+    this.calendarPage = calendarPage;
+    this.recipePage = recipePage;
+  }
+
+  /** New copies of the phone pages, after an over-Wi-Fi update. */
+  void setPages(byte[] page, byte[] calendarPage, byte[] recipePage) {
     this.page = page;
     this.calendarPage = calendarPage;
     this.recipePage = recipePage;

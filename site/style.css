@@ -604,3 +604,8 @@ body.dark .icon-btn { background: var(--card); }
 /* shared album help */
 .album-steps { margin: 0 0 10px; padding-left: 28px; }
 .album-steps li { margin-bottom: 6px; }
+.sheet-card.album-card { width: 1180px; }
+.album-cols { display: flex; }
+.album-cols > div:first-child { flex: 1; margin-right: 28px; }
+.album-qr-col { width: 330px; text-align: center; }
+.album-qr-col .qr-code { width: 220px; height: 220px; margin: 0 auto 8px; }

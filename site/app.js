@@ -1704,7 +1704,7 @@
 
   // ---------- phone upload QR ----------
   // Draws the frame's phone link (with `path` swapped in) as a QR code; hides `row` when offline.
-  function showPhoneCode(box, hint, path, row) {
+  function showPhoneCode(box, hint, path, row, extra) {
     box.innerHTML = '';
     hint.textContent = 'Getting the frame’s address…';
     var info = IN_KIOSK ? fetch('/__upload-info').then(function (r) { return r.json(); }) : Promise.resolve({ url: '' });
@@ -1714,7 +1714,7 @@
         if (row) row.classList.add('hidden');
         return;
       }
-      var url = d.url.replace('/?k=', path + '?k=');
+      var url = d.url.replace('/?k=', path + '?k=') + (extra || '');
       var qr = qrcode(0, 'M');
       qr.addData(url);
       qr.make();
@@ -2270,11 +2270,11 @@
   var pendingTick = 0;
   function checkPhoneCalendars() {
     if (!IN_KIOSK) return;
-    if (!(isOpen('cal-dialog') || isOpen('guide') || isOpen('settings') || isOpen('recipe-qr-dialog')) && pendingTick++ % 12) return;
+    if (!(isOpen('cal-dialog') || isOpen('guide') || isOpen('settings') || isOpen('recipe-qr-dialog') || isOpen('album-dialog')) && pendingTick++ % 12) return;
     fetch('/__pending-calendars').then(function (r) { return r.json(); }).then(function (list) {
       list.forEach(function (c) {
         // A shared album link pasted on the phone (on either page) sets the album.
-        if (albumToken(c.recipe || c.url)) { setAlbum(c.recipe || c.url); return; }
+        if (albumToken(c.recipe || c.url)) { hide($('album-dialog')); setAlbum(c.recipe || c.url); return; }
         if (c.recipe) { loadRecipe(c.recipe); return; }
         if (state.calendars.some(function (x) { return x.url === c.url; })) {
           toast('“' + c.name + '” is already connected.');
@@ -2704,7 +2704,12 @@
   $('sleep-from').addEventListener('change', function () { state.sleepFrom = +this.value; sleepChanged(); });
   $('sleep-to').addEventListener('change', function () { state.sleepTo = +this.value; sleepChanged(); });
   on('sleep', wakeAWhile);
-  on('album-set', function () { hide($('settings')); show($('album-dialog')); });
+  on('album-set', function () {
+    hide($('settings'));
+    show($('album-dialog'));
+    if (IN_KIOSK) showPhoneCode($('album-qr'), $('album-qr-url'), '/recipe', $('album-qr-row'), '&for=album');
+    else $('album-qr-row').classList.add('hidden');
+  });
   on('album-cancel', function () { hide($('album-dialog')); openSettings(); });
   on('album-type', function () {
     hide($('album-dialog'));

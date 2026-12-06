@@ -619,6 +619,8 @@ public class MainActivity extends Activity {
       getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_UPDATE_PENDING, true).commit();
       handler.postDelayed(this::rollbackIfUnconfirmed, UPDATE_CONFIRM_MS);
       Log.i(TAG, "Update installed");
+      // The phone pages come from the dashboard files too.
+      if (uploads != null) uploads.setPages(readAsset("/upload.html"), readAsset("/calendar.html"), readAsset("/recipe.html"));
       return "{\"ok\":true}";
     } catch (IOException e) {
       Log.w(TAG, "Update failed", e);

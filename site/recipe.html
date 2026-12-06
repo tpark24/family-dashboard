@@ -38,11 +38,23 @@
   // Runs on the sender's phone. The frame fetches the page and shows the recipe on its screen.
   const key = new URLSearchParams(location.search).get('k');
   const $ = (id) => document.getElementById(id);
+  // ?for=album: the same page sends an iCloud shared album link instead.
+  const album = new URLSearchParams(location.search).get('for') === 'album';
+  if (album) {
+    document.title = 'Send a shared album to the frame';
+    document.querySelector('main > div').textContent = '🖼️';
+    document.querySelector('h1').textContent = 'Send a shared album to the frame';
+    document.querySelector('.lead').innerHTML = 'In <b>Photos</b>, open the shared album, tap the <b>people icon</b>, turn on <b>Public Website</b>, tap <b>Share Link</b> → <b>Copy</b>, then paste it here.';
+    $('url').placeholder = 'Paste the link here (https://www.icloud.com/sharedalbum/#…)';
+    $('url').setAttribute('aria-label', 'Shared album link');
+    $('send').textContent = 'Send to the frame';
+    document.querySelector('.note').textContent = 'Your phone needs to be on the same Wi-Fi as the frame.';
+  }
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     // Shared text often has the recipe's title before the link; take the first link in the box.
-    const m = $('url').value.match(/https?:\/\/\S+/i);
-    if (!m) { $('status').className = ''; $('status').textContent = 'That should be a link starting with https://'; return; }
+    const m = $('url').value.match(album ? /https:\/\/(www\.)?icloud\.com\/sharedalbum\/\S*#\w+/i : /https?:\/\/\S+/i);
+    if (!m) { $('status').className = ''; $('status').textContent = album ? 'That should be a shared album link like https://www.icloud.com/sharedalbum/#B0…' : 'That should be a link starting with https://'; return; }
     $('send').disabled = true;
     $('status').className = '';
     $('status').textContent = 'Sending…';

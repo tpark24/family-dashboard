@@ -472,6 +472,7 @@ public class MainActivity extends Activity {
     if (path.equals("/__page")) return fetchRemote(u.getQueryParameter("u"), "text/html");
     // The WebView itself can't verify many sites' certificates, so recipe photos come through here too.
     if (path.equals("/__img")) return fetchRemote(u.getQueryParameter("u"), "image/jpeg");
+    if (path.equals("/__icloud")) return jsonResponse(icloudSync(u.getQueryParameter("t"), u.getQueryParameter("sync") != null));
     if (path.startsWith("/__photos")) return photo(path.substring("/__photos".length()));
     if (path.equals("/__pending-calendars")) {
       Map<String, String> h = new HashMap<>();
@@ -799,6 +800,116 @@ public class MainActivity extends Activity {
     ctx.init(null, new TrustManager[] {both}, null);
     tlsFactory = ctx.getSocketFactory();
     return tlsFactory;
+  }
+
+  // ---------- iCloud shared album ----------
+  // Copies a public iCloud Shared Album into Pictures/Shared Album, so its photos mix into the
+  // slideshow with everything else and still show offline. Uses the endpoints icloud.com's own
+  // album page calls (unofficial, no sign-in). Photos removed from the album are removed here too.
+  static final File ALBUM_DIR = new File("/sdcard/Pictures/Shared Album");
+  static final int ALBUM_MAX = 500;
+  private volatile boolean albumRunning = false;
+  private volatile String albumStatus = "{}";
+
+  /** With sync, starts one in the background. Returns the last result. An empty token removes the album. */
+  private synchronized String icloudSync(final String token, boolean sync) {
+    if (token == null || token.isEmpty()) { deleteTree(ALBUM_DIR); albumStatus = "{}"; return albumStatus; }
+    if (!token.matches("[A-Za-z0-9]{8,40}")) return "{\"error\":\"bad link\"}";
+    if (sync && !albumRunning) {
+      albumRunning = true;
+      new Thread(() -> {
+        try { albumStatus = syncAlbum(token); }
+        catch (Exception e) { Log.w(TAG, "Album sync failed", e); albumStatus = "{\"error\":\"" + e.getClass().getSimpleName() + "\"}"; }
+        finally { albumRunning = false; }
+      }).start();
+    }
+    return "{\"running\":" + albumRunning + (albumStatus.equals("{}") ? "}" : "," + albumStatus.substring(1));
+  }
+
+  private String syncAlbum(String token) throws Exception {
+    String host = "p23-sharedstreams.icloud.com";
+    org.json.JSONObject stream = new org.json.JSONObject(postJson(host, token, "webstream", "{\"streamCtag\":null}"));
+    if (stream.has("X-Apple-MMe-Host")) {
+      // The album lives on another partition; Apple says which.
+      host = stream.getString("X-Apple-MMe-Host");
+      stream = new org.json.JSONObject(postJson(host, token, "webstream", "{\"streamCtag\":null}"));
+    }
+    org.json.JSONArray photos = stream.optJSONArray("photos");
+    if (photos == null) throw new IOException("no photos");
+    // For each photo, the biggest version up to 2048 px (the frame is 1280 wide).
+    Map<String, String> want = new HashMap<>(); // checksum -> file name
+    org.json.JSONArray guids = new org.json.JSONArray();
+    for (int i = 0; i < photos.length() && want.size() < ALBUM_MAX; i++) {
+      org.json.JSONObject p = photos.getJSONObject(i);
+      if ("video".equals(p.optString("mediaAssetType"))) continue;
+      org.json.JSONObject ders = p.optJSONObject("derivatives");
+      if (ders == null) continue;
+      String best = null;
+      int bestW = 0;
+      java.util.Iterator<String> keys = ders.keys();
+      while (keys.hasNext()) {
+        org.json.JSONObject d = ders.getJSONObject(keys.next());
+        int w = Math.max(d.optInt("width"), d.optInt("height"));
+        if (w <= 2048 && w > bestW) { bestW = w; best = d.optString("checksum", null); }
+      }
+      if (best == null) continue;
+      want.put(best, p.getString("photoGuid") + ".jpg");
+      guids.put(p.getString("photoGuid"));
+    }
+    ALBUM_DIR.mkdirs();
+    // Remove photos that left the album.
+    File[] have = ALBUM_DIR.listFiles();
+    if (have != null) for (File f : have) if (!want.containsValue(f.getName())) f.delete();
+    int added = 0;
+    for (int i = 0; i < guids.length(); i += 25) {
+      org.json.JSONArray batch = new org.json.JSONArray();
+      boolean missing = false;
+      for (int j = i; j < Math.min(i + 25, guids.length()); j++) {
+        batch.put(guids.getString(j));
+        if (!new File(ALBUM_DIR, guids.getString(j) + ".jpg").isFile()) missing = true;
+      }
+      if (!missing) continue;
+      org.json.JSONObject items = new org.json.JSONObject(postJson(host, token, "webasseturls",
+          new org.json.JSONObject().put("photoGuids", batch).toString())).optJSONObject("items");
+      if (items == null) continue;
+      java.util.Iterator<String> sums = items.keys();
+      while (sums.hasNext()) {
+        String sum = sums.next();
+        String name = want.get(sum);
+        File out = name == null ? null : new File(ALBUM_DIR, name);
+        if (out == null || out.isFile()) continue;
+        org.json.JSONObject loc = items.getJSONObject(sum);
+        WebResourceResponse r = fetchRemote("https://" + loc.getString("url_location") + loc.getString("url_path"), "image/jpeg");
+        if (r.getStatusCode() != 200 || r.getData() == null) continue;
+        File tmp = new File(ALBUM_DIR, "." + name);
+        try (InputStream in = r.getData(); java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+          byte[] buf = new byte[16384];
+          int n;
+          while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+        }
+        if (tmp.renameTo(out)) added++;
+      }
+    }
+    Log.i(TAG, "Album synced: " + want.size() + " photos, " + added + " new");
+    return "{\"count\":" + want.size() + ",\"added\":" + added + ",\"name\":" + org.json.JSONObject.quote(stream.optString("streamName")) + "}";
+  }
+
+  private String postJson(String host, String token, String what, String body) throws IOException, GeneralSecurityException {
+    HttpsURLConnection c = (HttpsURLConnection) new URL("https://" + host + "/" + token + "/sharedstreams/" + what).openConnection();
+    c.setSSLSocketFactory(tls());
+    c.setConnectTimeout(15000);
+    c.setReadTimeout(30000);
+    c.setDoOutput(true);
+    c.setRequestProperty("Content-Type", "text/plain");
+    c.getOutputStream().write(body.getBytes("UTF-8"));
+    int code = c.getResponseCode();
+    InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+    if (code >= 400 && code != 330) throw new IOException("iCloud said " + code);
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    byte[] buf = new byte[8192];
+    int n;
+    while (in != null && (n = in.read(buf)) > 0) out.write(buf, 0, n);
+    return out.toString("UTF-8");
   }
 
   // Photos copied to the frame's Pictures or DCIM folders (adb push or USB). Needs

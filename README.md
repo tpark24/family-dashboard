@@ -62,6 +62,9 @@ On Windows, run the script from Git Bash or WSL.
   Install; the first time it may ask to turn on Unknown sources). Bump `kiosk/VERSION` with every
   kiosk change. It needs
   the repo to be public.
+- **iCloud shared album:** ⚙️ → Photos → Add album link takes a shared album's Public Website
+  link. The frame app copies it into `Pictures/Shared Album` every 4 hours (up to 500 photos), so
+  it mixes with the other photos and works offline. Needs frame app 7.
 - **Sleep mode:** ⚙️ → Sleep mode turns the screen off between two times (off by default). Tap the
   dark screen to use it for 5 minutes. Screen-off and wake-up need the Build 48 frame app (USB);
   older apps just show a black screen.

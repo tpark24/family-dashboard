@@ -82,7 +82,7 @@
       calendars: [], calRange: 14, todos: [], notes: [], idleMin: 3, slideSec: 20, guided: false,
       countdown: { label: 'Christmas', date: nextChristmas(), slides: false },
       theme: 'cream', accent: '', mode: 'light', nightBy: 'sun', nightFrom: 20, nightTo: 7, font: 'classic', zoom: 1,
-      sleepOn: false, sleepFrom: 1380, sleepTo: 420
+      sleepOn: false, sleepFrom: 1380, sleepTo: 420, album: ''
     };
   }
 
@@ -2273,6 +2273,8 @@
     if (!(isOpen('cal-dialog') || isOpen('guide') || isOpen('settings') || isOpen('recipe-qr-dialog')) && pendingTick++ % 12) return;
     fetch('/__pending-calendars').then(function (r) { return r.json(); }).then(function (list) {
       list.forEach(function (c) {
+        // A shared album link pasted on the phone (on either page) sets the album.
+        if (albumToken(c.recipe || c.url)) { setAlbum(c.recipe || c.url); return; }
         if (c.recipe) { loadRecipe(c.recipe); return; }
         if (state.calendars.some(function (x) { return x.url === c.url; })) {
           toast('“' + c.name + '” is already connected.');
@@ -2410,8 +2412,44 @@
       $('upd-status').textContent = 'The update didn’t finish, so the frame is still on Build ' + BUILD + '. Try again later.';
     });
   }
+  // ---------- iCloud shared album ----------
+  // The frame app copies the album into its Pictures folder, so it mixes with the other photos.
+  // Takes the Public Website link (https://www.icloud.com/sharedalbum/#B0aB…) or just its code.
+  function albumToken(text) {
+    var m = String(text).match(/sharedalbum\/[^#]*#([A-Za-z0-9]+)/) || String(text).trim().match(/^#?([A-Za-z0-9]{8,40})$/);
+    return m ? m[1] : '';
+  }
+  function syncAlbum() {
+    if (!IN_KIOSK || !state.album) return;
+    fetch('/__icloud?sync=1&t=' + state.album).catch(function () { /* older frame app */ });
+  }
+  function renderAlbum() {
+    var msg = $('album-msg');
+    $('album-remove').classList.toggle('hidden', !state.album);
+    $('album-set').textContent = state.album ? 'Change' : 'Add album link';
+    if (!state.album || !IN_KIOSK) return;
+    fetch('/__icloud?t=' + state.album).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (a) {
+      msg.textContent = a.error ? 'Couldn’t get the album (' + a.error + '). Check that Public Website is on.' :
+        a.count != null ? (a.name ? '“' + a.name + '”: ' : '') + a.count + ' photos' + (a.running ? ', checking for new ones…' : ', checked every few hours.') :
+        'Getting the album…';
+    }).catch(function () { msg.textContent = 'This frame needs the latest app for shared albums. Check for updates below.'; });
+  }
+  function setAlbum(text) {
+    var t = albumToken(text);
+    if (!t) { toast('That isn’t a shared album link. It looks like https://www.icloud.com/sharedalbum/#B0…', 7000); return false; }
+    state.album = t;
+    save();
+    syncAlbum();
+    renderAlbum();
+    toast('Getting your shared album. New photos join the slideshow as they arrive.');
+    return true;
+  }
   function openSettings() {
     loadVolume();
+    renderAlbum();
     // Shows the frame app's version next to the build (apps before version 6 don't answer).
     if (IN_KIOSK) fetch('/__app').then(function (r) { return r.json(); }).then(function (a) {
       if (a.code) document.querySelector('.hint.build').textContent = 'Build ' + BUILD + ' · App ' + a.code;
@@ -2666,6 +2704,18 @@
   $('sleep-from').addEventListener('change', function () { state.sleepFrom = +this.value; sleepChanged(); });
   $('sleep-to').addEventListener('change', function () { state.sleepTo = +this.value; sleepChanged(); });
   on('sleep', wakeAWhile);
+  on('album-set', function () {
+    hide($('settings'));
+    openTyper('Paste or type the shared album link (or the code after #)', 'Save', function (text) { setAlbum(text); openSettings(); });
+  });
+  on('album-remove', function () {
+    state.album = '';
+    save();
+    if (IN_KIOSK) fetch('/__icloud?t=').catch(function () {});
+    photosLoaded = 0;
+    $('album-msg').textContent = 'Album removed from this frame.';
+    renderAlbum();
+  });
   // A one-minute sleep that wakes with the same alarm as the morning; a tap ends it sooner.
   on('sleep-test', function () {
     hide($('settings'));
@@ -2838,6 +2888,8 @@
   checkSleep();
   document.addEventListener('visibilitychange', checkSleep);
   setInterval(checkIdle, 15000);
+  setTimeout(syncAlbum, 90000);
+  setInterval(syncAlbum, 4 * 3600000);
   // The new version tells the frame it started fine; otherwise the frame goes back to the old one.
   if (IN_KIOSK) { fetch('/__update-ok').catch(function () {}); setTimeout(function () { checkUpdate(false); }, 60000); }
   setInterval(function () {

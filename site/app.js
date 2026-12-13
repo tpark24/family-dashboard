@@ -2,6 +2,17 @@
 (function () {
   'use strict';
 
+  // Some frames' clocks drift. A nightly check against internet time sets clockFix, and every
+  // `new Date()` / Date.now() below adds it, so the clock, calendar, sleep and timers all agree.
+  var RealDate = window.Date, clockFix = 0;
+  var Date = class extends RealDate { // shadows the global Date in this file only
+    constructor() {
+      if (arguments.length) super(...arguments);
+      else super(RealDate.now() + clockFix);
+    }
+    static now() { return RealDate.now() + clockFix; }
+  };
+
   var KEY = 'fd:v1', CAL_CACHE = 'fd:cal';
   var COLORS = ['#e0684b', '#3f8f6b', '#4a74c9', '#9b59b6', '#d4a017', '#e05d9a'];
   var NOTE_COLORS = ['#fff6d8', '#ffe1e1', '#dff3e4', '#dde9ff', '#efe3ff'];
@@ -1578,6 +1589,30 @@
   function cancelPress() { clearTimeout(pressTimer); pressTimer = null; }
 
   var shownTime = '';
+  // Cloudflare's trace page has the exact time (ts=<unix seconds>); worldtimeapi is the backup.
+  var clockMsg = 'The clock is checked against internet time every night at midnight.', lastClockCheck = '';
+  function checkClock() {
+    if (!IN_KIOSK) return;
+    var sources = [['https://cloudflare.com/cdn-cgi/trace', function (t) { return +(t.match(/ts=([\d.]+)/) || [])[1] * 1000; }],
+      ['https://worldtimeapi.org/api/timezone/Etc/UTC', function (t) { return JSON.parse(t).unixtime * 1000; }]];
+    (function tryNext(i) {
+      if (i >= sources.length) { clockMsg = 'Couldn’t reach an internet clock last time. It tries again at midnight.'; return; }
+      var sent = RealDate.now();
+      fetch('/__page?u=' + encodeURIComponent(sources[i][0])).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+        var net = sources[i][1](t), back = RealDate.now();
+        if (!(net > 1.7e12)) return tryNext(i + 1);
+        var off = net + (back - sent) / 2 - back;
+        clockFix = Math.abs(off) > 30000 ? off : 0; // ignore small differences
+        clockMsg = clockFix ? 'The frame’s own clock was ' + Math.round(Math.abs(off) / 60000) + ' min ' + (off > 0 ? 'slow' : 'fast') + ', so the dashboard shows the corrected time.'
+          : 'The clock was right when it was checked at ' + timeText(new Date()) + '.';
+        var zone = wxData && wxData.d && wxData.d.timezone, mine = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (zone && mine && zone !== mine && zone !== 'GMT') clockMsg += ' The frame’s time zone is ' + mine + ' but your weather is in ' + zone + '. Change it in the frame menu → Date & time.';
+        shownTime = '';
+        tickClock();
+        renderHeader();
+      }).catch(function () { tryNext(i + 1); });
+    })(0);
+  }
   function tickClock() {
     var t = timeText(new Date());
     if (t === shownTime) return; // the old WebView re-lays out the page on every text write
@@ -2450,6 +2485,7 @@
   }
   function openSettings() {
     loadVolume();
+    $('clock-msg').textContent = clockMsg;
     renderAlbum();
     // Shows the frame app's version next to the build (apps before version 6 don't answer).
     if (IN_KIOSK) fetch('/__app').then(function (r) { return r.json(); }).then(function (a) {
@@ -2899,10 +2935,12 @@
   setTimeout(syncAlbum, 90000);
   setInterval(syncAlbum, 4 * 3600000);
   // The new version tells the frame it started fine; otherwise the frame goes back to the old one.
+  setTimeout(checkClock, 20000);
   if (IN_KIOSK) { fetch('/__update-ok').catch(function () {}); setTimeout(function () { checkUpdate(false); }, 60000); }
   setInterval(function () {
     var d = new Date(), day = d.toDateString();
     if (d.getHours() === 3 && lastUpdateCheck !== day) { lastUpdateCheck = day; checkUpdate(false); }
+    if (d.getHours() === 0 && lastClockCheck !== day) { lastClockCheck = day; checkClock(); }
   }, 10 * 60000);
   setInterval(refreshCalendars, 15 * 60000);
   setInterval(refreshWeather, 30 * 60000);

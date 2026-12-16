@@ -2501,7 +2501,52 @@
     renderCalendarSettings();
     renderLookSettings();
     show($('settings'));
+    if (IN_KIOSK) { show($('wifi-row')); loadWifi(); }
   }
+  // ---------- Wi-Fi: list nearby networks and join one, while Settings is open ----------
+  var wifiTimer = null, wifiJoining = null, wifiErr = '';
+  function loadWifi() {
+    clearTimeout(wifiTimer);
+    if (!isOpen('settings')) return;
+    fetch('/__wifi').then(function (r) { return r.json(); }).then(renderWifi).catch(function () {})
+      .then(function () { wifiTimer = setTimeout(loadWifi, 4000); });
+  }
+  function renderWifi(w) {
+    var msg = (wifiErr ? wifiErr + ' ' : '') + (w.current ? 'Connected to ' + w.current + '.' : 'Not connected to Wi-Fi.');
+    if (wifiJoining) {
+      if (w.current === wifiJoining.ssid) wifiJoining = null;
+      else if (Date.now() - wifiJoining.at < 25000) msg = 'Joining ' + wifiJoining.ssid + '…';
+      else { msg = 'Couldn’t join ' + wifiJoining.ssid + '. Check the password and try again. ' + msg; }
+    }
+    if (w.needPermission) msg += ' Tap Allow on Android’s question so the frame can list nearby networks.';
+    else if (w.locationOff) msg += ' Android needs Location turned on to list networks. Use the button below instead.';
+    $('wifi-status').textContent = msg;
+    var box = $('wifi-list');
+    box.innerHTML = '';
+    (w.networks || []).slice(0, 8).forEach(function (n) {
+      var b = el('button', 'add-item wifi-net');
+      b.appendChild(el('span', 'grow', n.ssid));
+      b.appendChild(el('span', null, (n.ssid === w.current ? 'Connected · ' : n.saved ? 'Saved · ' : '') +
+        ['▂', '▂▄', '▂▄▆', '▂▄▆█'][n.bars] + (n.secure ? ' 🔒' : '')));
+      b.addEventListener('click', function () {
+        if (n.ssid === w.current) return;
+        if (!n.secure || n.saved) return joinWifi(n.ssid, '');
+        openTyper('Password for ' + n.ssid, 'Join', function (text, raw) { joinWifi(n.ssid, raw); });
+      });
+      box.appendChild(b);
+    });
+  }
+  function joinWifi(ssid, pass) {
+    wifiErr = '';
+    $('wifi-status').textContent = 'Joining ' + ssid + '…';
+    fetch('/__wifi-join?ssid=' + encodeURIComponent(ssid) + '&pass=' + encodeURIComponent(pass))
+      .then(function (r) { return r.json(); }).then(function (res) {
+        if (res.error) { wifiJoining = null; wifiErr = res.error; $('wifi-status').textContent = res.error; return; }
+        wifiJoining = { ssid: ssid, at: Date.now() };
+      }).catch(function () {});
+  }
+  on('wifi-android', function () { fetch('/__wifi-settings').catch(function () {}); });
+
   var resetArmed = false;
   function resetAll() {
     if (!resetArmed) { resetArmed = true; $('reset').textContent = 'Tap again to erase everything'; return; }
@@ -2816,7 +2861,7 @@
   $('typer-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var text = $('typer-input').value.trim();
-    if (text && typerDone) typerDone(text);
+    if (text && typerDone) typerDone(text, $('typer-input').value); // untrimmed too, for Wi-Fi passwords
     closeTyper();
   });
   on('qr-open', openQr);

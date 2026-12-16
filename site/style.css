@@ -590,6 +590,8 @@ body.dark .icon-btn { background: var(--card); }
 /* stock search results */
 #st-results .st-pick { display: flex; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 #st-results .st-pick b { min-width: 90px; }
+#wifi-list .wifi-net { display: flex; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+#wifi-list .wifi-net .grow { flex: 1; }
 
 /* full weather page */
 .sheet-card.wx-page-card { width: 1180px; }

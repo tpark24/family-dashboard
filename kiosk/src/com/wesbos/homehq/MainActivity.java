@@ -504,6 +504,9 @@ public class MainActivity extends Activity {
       handler.post(() -> setSleep(sleep, wakeAt));
       return jsonResponse("{}");
     }
+    if (path.equals("/__wifi")) return jsonResponse(wifiState());
+    if (path.equals("/__wifi-join")) return jsonResponse(wifiJoin(u.getQueryParameter("ssid"), u.getQueryParameter("pass")));
+    if (path.equals("/__wifi-settings")) { handler.post(this::openWifiSettings); return jsonResponse("{}"); }
     if (path.equals("/__app")) {
       try {
         return jsonResponse("{\"code\":" + getPackageManager().getPackageInfo(getPackageName(), 0).versionCode + "}");
@@ -1304,6 +1307,92 @@ public class MainActivity extends Activity {
       offlineText.setText("The frame isn't on Wi-Fi. The dashboard comes back by itself once it is.");
     }
     return wifi;
+  }
+
+  /**
+   * The dashboard's Wi-Fi screen. Android 6 only lists nearby networks to apps with the location
+   * permission and with Location turned on, so ask once and report what's missing.
+   */
+  private boolean askedLocation;
+
+  private String wifiState() {
+    android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+    org.json.JSONObject o = new org.json.JSONObject();
+    try {
+      if (!wm.isWifiEnabled()) wm.setWifiEnabled(true);
+      android.net.wifi.WifiInfo info = wm.getConnectionInfo();
+      String cur = info == null || info.getNetworkId() == -1 ? "" : unquote(info.getSSID());
+      o.put("current", cur);
+      boolean perm = checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+      if (!perm && !askedLocation) handler.post(() -> requestPermissions(new String[] {android.Manifest.permission.ACCESS_COARSE_LOCATION}, 7));
+      askedLocation = true;
+      o.put("needPermission", !perm);
+      int mode = Settings.Secure.getInt(getContentResolver(), Settings.Secure.LOCATION_MODE, 0);
+      o.put("locationOff", mode == Settings.Secure.LOCATION_MODE_OFF);
+      java.util.Set<String> saved = new java.util.HashSet<>();
+      java.util.List<android.net.wifi.WifiConfiguration> cfgs = wm.getConfiguredNetworks();
+      if (cfgs != null) for (android.net.wifi.WifiConfiguration c : cfgs) saved.add(unquote(c.SSID));
+      wm.startScan();
+      // Strongest first, one row per name (a mesh network shows up once per access point).
+      java.util.List<android.net.wifi.ScanResult> scan = new java.util.ArrayList<>(wm.getScanResults());
+      java.util.Collections.sort(scan, (a, b) -> b.level - a.level);
+      java.util.Set<String> seen = new java.util.HashSet<>();
+      org.json.JSONArray list = new org.json.JSONArray();
+      for (android.net.wifi.ScanResult r : scan) {
+        if (r.SSID == null || r.SSID.isEmpty() || !seen.add(r.SSID)) continue;
+        String caps = r.capabilities == null ? "" : r.capabilities;
+        list.put(new org.json.JSONObject()
+            .put("ssid", r.SSID)
+            .put("bars", android.net.wifi.WifiManager.calculateSignalLevel(r.level, 4))
+            .put("secure", caps.contains("WPA") || caps.contains("WEP"))
+            .put("saved", saved.contains(r.SSID)));
+      }
+      o.put("networks", list);
+    } catch (Exception e) {
+      Log.w(TAG, "Wi-Fi state failed", e);
+    }
+    return o.toString();
+  }
+
+  /** Joins a network: a saved one by name, otherwise a new WPA (or open, with no password) one. */
+  private String wifiJoin(String ssid, String pass) {
+    if (ssid == null || ssid.isEmpty()) return "{\"error\":\"No network\"}";
+    android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+    int id = -1;
+    java.util.List<android.net.wifi.WifiConfiguration> cfgs = wm.getConfiguredNetworks();
+    if (cfgs != null) for (android.net.wifi.WifiConfiguration c : cfgs) if (ssid.equals(unquote(c.SSID))) id = c.networkId;
+    if (pass != null && !pass.isEmpty()) {
+      android.net.wifi.WifiConfiguration c = new android.net.wifi.WifiConfiguration();
+      c.SSID = "\"" + ssid + "\"";
+      c.preSharedKey = "\"" + pass + "\"";
+      if (id != -1) {
+        c.networkId = id;
+        if (wm.updateNetwork(c) == -1) {
+          // Android 6 won't let an app change a network that Android's own Wi-Fi screen saved.
+          if (!wm.removeNetwork(id)) {
+            return "{\"error\":\"This network was saved in Android's Wi-Fi settings. Forget it there, then try again.\"}";
+          }
+          c.networkId = -1;
+          id = wm.addNetwork(c);
+        }
+      } else {
+        id = wm.addNetwork(c);
+      }
+    } else if (id == -1) {
+      android.net.wifi.WifiConfiguration c = new android.net.wifi.WifiConfiguration();
+      c.SSID = "\"" + ssid + "\"";
+      c.allowedKeyManagement.set(android.net.wifi.WifiConfiguration.KeyMgmt.NONE);
+      id = wm.addNetwork(c);
+    }
+    if (id == -1) return "{\"error\":\"Android wouldn't add this network.\"}";
+    wm.saveConfiguration();
+    boolean ok = wm.enableNetwork(id, true) && wm.reconnect();
+    return ok ? "{\"ok\":true}" : "{\"error\":\"Android wouldn't switch networks.\"}";
+  }
+
+  private static String unquote(String s) {
+    if (s == null) return "";
+    return s.length() > 1 && s.startsWith("\"") && s.endsWith("\"") ? s.substring(1, s.length() - 1) : s;
   }
 
   private void openWifiSettings() {

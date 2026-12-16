@@ -75,8 +75,8 @@ On Windows, run the script from Git Bash or WSL.
 
 ## Developing
 
-The build number at the bottom of Settings (`site/index.html`, "Build N") goes up by 1 with every
-version installed on a frame.
+The build number (`data-build` on the version line at the bottom of Settings in `site/index.html`)
+goes up by 1 with every version installed on a frame. It isn't shown; Settings shows "Version 1.0".
 
 `site/` is plain HTML/CSS/JS with no build step; open `site/index.html` through any local web
 server to preview (calendars only load there when the feed allows it, the frame app proxies

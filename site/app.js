@@ -2399,7 +2399,7 @@
     }).catch(function () { row.classList.add('hidden'); });
   }
   // Over-Wi-Fi updates: CI publishes version.json and site.zip on the "latest" release for each push to main.
-  var BUILD = +(document.querySelector('.hint.build').textContent.match(/\d+/) || [0])[0];
+  var BUILD = +(document.querySelector('.hint.build').dataset.build.match(/\d+/) || [0])[0];
   var VERSION_URL = 'https://github.com/tpark24/family-dashboard/releases/download/latest/version.json';
   var updateInfo = null, lastUpdateCheck = '';
   function checkUpdate(byHand) {
@@ -2418,8 +2418,8 @@
   }
   function renderUpdate() {
     $('upd-status').textContent = updateInfo
-      ? 'Update available: Build ' + updateInfo.build + (updateInfo.note ? ', ' + updateInfo.note : '') + '. Your settings, photos and notes stay.'
-      : 'You’re up to date (Build ' + BUILD + ').';
+      ? 'Update available' + (updateInfo.note ? ': ' + updateInfo.note : '') + '. Your settings, photos and notes stay.'
+      : 'You’re up to date.';
     $('upd-go').classList.toggle('hidden', !updateInfo);
   }
   function installUpdate() {
@@ -2444,7 +2444,7 @@
       });
     }).catch(function () {
       $('upd-go').disabled = false;
-      $('upd-status').textContent = 'The update didn’t finish, so the frame is still on Build ' + BUILD + '. Try again later.';
+      $('upd-status').textContent = 'The update didn’t finish, so the frame is still on the version it had. Try again later.';
     });
   }
   // ---------- iCloud shared album ----------
@@ -2487,10 +2487,6 @@
     loadVolume();
     $('clock-msg').textContent = clockMsg;
     renderAlbum();
-    // Shows the frame app's version next to the build (apps before version 6 don't answer).
-    if (IN_KIOSK) fetch('/__app').then(function (r) { return r.json(); }).then(function (a) {
-      if (a.code) document.querySelector('.hint.build').textContent = 'Build ' + BUILD + ' · App ' + a.code;
-    }).catch(function () {});
     renderSleepSettings();
     if (updateInfo) renderUpdate();
     $('set-name').value = state.name;

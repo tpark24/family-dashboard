@@ -504,6 +504,10 @@ public class MainActivity extends Activity {
       handler.post(() -> setSleep(sleep, wakeAt));
       return jsonResponse("{}");
     }
+    if (path.equals("/__recipe-result")) {
+      if (uploads != null) uploads.setRecipeResult(u.getQueryParameter("id"), "1".equals(u.getQueryParameter("ok")), u.getQueryParameter("msg"));
+      return jsonResponse("{}");
+    }
     if (path.equals("/__wifi")) return jsonResponse(wifiState());
     if (path.equals("/__wifi-join")) return jsonResponse(wifiJoin(u.getQueryParameter("ssid"), u.getQueryParameter("pass")));
     if (path.equals("/__wifi-settings")) { handler.post(this::openWifiSettings); return jsonResponse("{}"); }

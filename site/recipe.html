@@ -50,6 +50,26 @@
     $('send').textContent = 'Send to the frame';
     document.querySelector('.note').textContent = 'Your phone needs to be on the same Wi-Fi as the frame.';
   }
+  // The frame opens the link within a few seconds and reports whether it worked.
+  async function waitForFrame(id) {
+    $('status').textContent = 'Sent. Waiting for the frame…';
+    for (let i = 0; i < 45; i++) {
+      await new Promise((ok) => setTimeout(ok, 2000));
+      let res = null;
+      try { res = await (await fetch('/recipe-status?k=' + encodeURIComponent(key) + '&id=' + id)).json(); } catch (e) { /* try again */ }
+      if (!res || res.state === 'waiting') continue;
+      if (res.state === 'ok') {
+        $('status').className = 'ok';
+        $('status').textContent = album ? '✅ The frame got the album. Photos appear as they download.' : '✅ “' + res.msg + '” is on the frame.';
+      } else {
+        $('status').className = '';
+        $('status').textContent = res.state === 'failed' ? '❌ ' + res.msg : '❌ The frame restarted before it could open the link. Send it again.';
+      }
+      return;
+    }
+    $('status').className = '';
+    $('status').textContent = '❌ The frame didn’t answer. Make sure it’s on and showing the dashboard, then send the link again.';
+  }
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     // Shared text often has the recipe's title before the link; take the first link in the box.
@@ -63,10 +83,13 @@
         method: 'POST', body: new URLSearchParams({ url: m[0] }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
       });
       if (!r.ok) throw new Error(await r.text());
-      $('status').className = 'ok';
-      $('status').textContent = 'Sent! Look at the frame.';
       $('url').value = '';
+      // Frame apps before 12 answer "ok" and can't report back.
+      const id = (await r.text().catch(() => '')).match(/"id":"(\d+)"/);
+      if (!id) { $('status').className = 'ok'; $('status').textContent = 'Sent! Look at the frame.'; }
+      else await waitForFrame(id[1]);
     } catch (err) {
+      $('status').className = '';
       $('status').textContent = 'Couldn’t send: ' + (err.message || 'is this phone on the same Wi-Fi as the frame?');
     }
     $('send').disabled = false;

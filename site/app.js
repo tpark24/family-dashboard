@@ -1815,20 +1815,26 @@
     show($('recipe-qr-dialog'));
     showPhoneCode($('recipe-qr-code'), $('recipe-qr-url'), '/recipe');
   }
-  function loadRecipe(url) {
+  // id: set when the link came from the phone page, which waits to hear how it went.
+  function loadRecipe(url, id) {
+    var tell = function (ok, msg) {
+      if (!ok) toast(msg, 9000);
+      if (id) fetch('/__recipe-result?id=' + encodeURIComponent(id) + '&ok=' + (ok ? 1 : 0) + '&msg=' + encodeURIComponent(msg)).catch(function () {});
+    };
     toast('Getting the recipe…');
     fetch('/__page?u=' + encodeURIComponent(url)).then(function (r) {
       if (!r.ok) throw r.status;
       return r.text();
     }).then(function (html) {
       var rec = parseRecipe(html, url);
-      if (!rec || !rec.ingredients.length) { toast('Couldn’t find a recipe on that page. Try the page with the full recipe.', 9000); return; }
+      if (!rec || !rec.ingredients.length) { tell(false, 'Couldn’t find a recipe on that page. Try the page with the full recipe.'); return; }
       hide($('recipe-qr-dialog'));
       showRecipe(rec);
+      tell(true, rec.name);
     }).catch(function (code) {
-      toast(code === 403 || code === 429 || code === 401 || code === 503
+      tell(false, code === 403 || code === 429 || code === 401 || code === 503
         ? 'That site blocks devices like the frame from reading its pages. Try the same recipe on another site.'
-        : 'Couldn’t open that page. Check the link and the frame’s Wi-Fi, then try again.', 9000);
+        : 'Couldn’t open that page. Check the link and the frame’s Wi-Fi, then try again.');
     });
   }
   var shownRecipe = null;
@@ -2302,15 +2308,18 @@
   }
 
   // Calendars sent from the phone page. Checked often while someone is likely adding one.
-  var pendingTick = 0;
   function checkPhoneCalendars() {
     if (!IN_KIOSK) return;
-    if (!(isOpen('cal-dialog') || isOpen('guide') || isOpen('settings') || isOpen('recipe-qr-dialog') || isOpen('album-dialog')) && pendingTick++ % 12) return;
     fetch('/__pending-calendars').then(function (r) { return r.json(); }).then(function (list) {
       list.forEach(function (c) {
         // A shared album link pasted on the phone (on either page) sets the album.
-        if (albumToken(c.recipe || c.url)) { hide($('album-dialog')); setAlbum(c.recipe || c.url); return; }
-        if (c.recipe) { loadRecipe(c.recipe); return; }
+        if (albumToken(c.recipe || c.url)) {
+          hide($('album-dialog'));
+          setAlbum(c.recipe || c.url);
+          if (c.id) fetch('/__recipe-result?id=' + c.id + '&ok=1&msg=album').catch(function () {});
+          return;
+        }
+        if (c.recipe) { loadRecipe(c.recipe, c.id); return; }
         if (state.calendars.some(function (x) { return x.url === c.url; })) {
           toast('“' + c.name + '” is already connected.');
           return;

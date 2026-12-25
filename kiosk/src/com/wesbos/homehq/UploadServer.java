@@ -55,6 +55,27 @@ final class UploadServer extends Thread {
     this.recipePage = recipePage;
   }
 
+  // The phone page asks how its last recipe link went; the dashboard reports it (MainActivity /__recipe-result).
+  private final java.util.Map<String, String> recipeResults = new java.util.HashMap<>();
+  private int recipeCount;
+
+  synchronized void setRecipeResult(String id, boolean ok, String msg) {
+    if (id == null || !recipeResults.containsKey(id)) return;
+    recipeResults.put(id, "{\"state\":\"" + (ok ? "ok" : "failed") + "\",\"msg\":" + jsonString(msg == null ? "" : msg) + "}");
+  }
+
+  private synchronized String recipeResult(String id) {
+    String r = id == null ? null : recipeResults.get(id);
+    return r == null ? "{\"state\":\"unknown\"}" : r;
+  }
+
+  private synchronized String newRecipeId() {
+    if (recipeResults.size() > 50) recipeResults.clear();
+    String id = String.valueOf(++recipeCount);
+    recipeResults.put(id, "{\"state\":\"waiting\"}");
+    return id;
+  }
+
   /** Calendars sent since the last call, as a JSON array; clears the list. */
   synchronized String takeCalendars() {
     StringBuilder b = new StringBuilder("[");
@@ -143,6 +164,8 @@ final class UploadServer extends Thread {
         respond(sock, 200, "text/html", calendarPage);
       } else if ("GET".equals(parts[0]) && "/recipe".equals(path)) {
         respond(sock, 200, "text/html", recipePage);
+      } else if ("GET".equals(parts[0]) && "/recipe-status".equals(path)) {
+        respond(sock, 200, "application/json", recipeResult(u.getQueryParameter("id")).getBytes("UTF-8"));
       } else if ("POST".equals(parts[0]) && ("/calendar".equals(path) || "/recipe".equals(path))) {
         boolean recipe = "/recipe".equals(path);
         if (length <= 0 || length > MAX_CALENDAR_BYTES) {
@@ -162,8 +185,14 @@ final class UploadServer extends Thread {
           respond(sock, 400, "text/plain", (recipe ? "That doesn't look like a web page link." : "That doesn't look like a calendar link.").getBytes("UTF-8"));
           return;
         }
-        addCalendar(json);
-        respond(sock, 200, "text/plain", "ok".getBytes("UTF-8"));
+        if (recipe) {
+          String id = newRecipeId();
+          addCalendar(json.substring(0, json.length() - 1) + ",\"id\":\"" + id + "\"}");
+          respond(sock, 200, "application/json", ("{\"id\":\"" + id + "\"}").getBytes("UTF-8"));
+        } else {
+          addCalendar(json);
+          respond(sock, 200, "text/plain", "ok".getBytes("UTF-8"));
+        }
       } else if ("POST".equals(parts[0]) && "/upload".equals(path)) {
         if (length <= 0 || length > MAX_BYTES) {
           respond(sock, 413, "text/plain", "Photo too large".getBytes("UTF-8"));

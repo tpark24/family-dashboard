@@ -724,6 +724,8 @@ public class MainActivity extends Activity {
     }
   }
 
+  private static final String BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+
   /**
    * Calendar feeds (Google, iCloud, Outlook) send no CORS headers, so the page can't fetch them
    * itself. This fetches one for the page. Only http(s) URLs; runs on WebView's IO thread.
@@ -740,22 +742,29 @@ public class MainActivity extends Activity {
     try {
       HttpURLConnection c = null;
       int code = 0;
-      // Follow redirects ourselves: HttpURLConnection won't follow http -> https, which short links
-      // and old http:// recipe links need.
-      for (int hop = 0; hop < 6; hop++) {
-        c = (HttpURLConnection) new URL(target).openConnection();
-        if (c instanceof HttpsURLConnection) ((HttpsURLConnection) c).setSSLSocketFactory(tls());
-        // Some sites refuse requests that don't look like a browser, and Yahoo blocks old Android ones.
-        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
-        c.setRequestProperty("Accept", mime.startsWith("image/") ? "image/*,*/*;q=0.8" : "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-        c.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(30000);
-        c.setInstanceFollowRedirects(false);
-        code = c.getResponseCode();
-        String next = c.getHeaderField("Location");
-        if (code < 300 || code > 399 || next == null) break;
-        target = new URL(new URL(target), next).toString();
+      String start = target;
+      // Yahoo blocks old Android user agents, but Cloudflare and Akamai sites (many recipe sites) block
+      // a browser user agent that doesn't come with a browser's TLS handshake. Try one, then the other.
+      for (String ua : new String[] {BROWSER_UA, "Dalvik/2.1.0 (Linux; U; Android " + android.os.Build.VERSION.RELEASE + ")"}) {
+        target = start;
+        // Follow redirects ourselves: HttpURLConnection won't follow http -> https, which short links
+        // and old http:// recipe links need.
+        for (int hop = 0; hop < 6; hop++) {
+          c = (HttpURLConnection) new URL(target).openConnection();
+          if (c instanceof HttpsURLConnection) ((HttpsURLConnection) c).setSSLSocketFactory(tls());
+          c.setRequestProperty("User-Agent", ua);
+          c.setRequestProperty("Accept", mime.startsWith("image/") ? "image/*,*/*;q=0.8" : "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+          c.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
+          c.setConnectTimeout(15000);
+          c.setReadTimeout(30000);
+          c.setInstanceFollowRedirects(false);
+          code = c.getResponseCode();
+          String next = c.getHeaderField("Location");
+          if (code < 300 || code > 399 || next == null) break;
+          target = new URL(new URL(target), next).toString();
+          c.disconnect();
+        }
+        if (code != 401 && code != 403 && code != 429 && code != 503) break;
         c.disconnect();
       }
       if (code != 200) {
